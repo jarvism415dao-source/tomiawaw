@@ -27,6 +27,7 @@
         <button class="nav-item" type="button" data-view="pos"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M7 9h4m-4 4h2m2 0h2m2 0h2m-8 3h2m2 0h2m2 0h2M8 3h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Kasir / POS</button>
         <button class="nav-item" type="button" data-view="attendance"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Absensi</button>
         <button class="nav-item" id="reports-nav" type="button" data-view="reports" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Laporan penjualan</button>
+        <button class="nav-item" id="expenses-nav" type="button" data-view="expenses" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18m5-13.5c0-1.4-1.5-2.5-5-2.5s-5 1.1-5 2.5 1.5 2.5 5 2.5 5 1.1 5 2.5-1.5 2.5-5 2.5-5-1.1-5-2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Pengeluaran</button>
         <button class="nav-item" type="button" data-view="settings"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.8 1.8 0 0 0 .8-3h.2a1.8 1.8 0 1 0 0-3.6h-.2a1.8 1.8 0 0 0-.8-3l.1-.1a1.8 1.8 0 1 0-2.5-2.5l-.1.1a1.8 1.8 0 0 0-3-.8V2a1.8 1.8 0 1 0-3.6 0v.2a1.8 1.8 0 0 0-3 .8l-.1-.1a1.8 1.8 0 1 0-2.5 2.5l.1.1a1.8 1.8 0 0 0-.8 3H4a1.8 1.8 0 1 0 0 3.6h.2a1.8 1.8 0 0 0 .8 3l-.1.1a1.8 1.8 0 1 0 2.5 2.5l.1-.1a1.8 1.8 0 0 0 3 .8v.2a1.8 1.8 0 1 0 3.6 0v-.2a1.8 1.8 0 0 0 3-.8l.1.1a1.8 1.8 0 1 0 2.5-2.5Z" stroke="currentColor" stroke-width="1.3"/></svg>Pengaturan</button>
         <div class="sidebar-note">
           <div class="note-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18m5-13.5c0-1.4-1.5-2.5-5-2.5s-5 1.1-5 2.5 1.5 2.5 5 2.5 5 1.1 5 2.5-1.5 2.5-5 2.5-5-1.1-5-2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
@@ -201,6 +202,42 @@
             <section class="panel report-payment-panel"><div class="panel-heading"><div><h2>Metode pembayaran</h2><p>Komposisi nilai penjualan.</p></div></div><div class="payment-chart-wrap"><div class="payment-donut" id="payment-donut"><div><span>Total</span><strong id="payment-total">Rp 0</strong></div></div><div class="payment-legend" id="payment-legend"></div></div></section>
           </div>
           <section class="panel report-transactions-panel"><div class="panel-heading"><div><h2>Rincian transaksi</h2><p id="report-transaction-caption">Transaksi pada periode yang dipilih.</p></div></div><div class="table-wrap"><table><thead><tr><th>Tanggal &amp; waktu</th><th>Kasir</th><th>Metode pembayaran</th><th>Total</th></tr></thead><tbody id="report-sales-list"></tbody></table></div><div class="empty-state" id="report-sales-empty" hidden>Belum ada transaksi pada periode ini.</div></section>
+        </section>
+        <section class="view-panel operational-view expenses-view" data-panel="expenses" hidden>
+          <div class="page-heading"><div><p class="eyebrow">PENCATATAN BIAYA BISNIS</p><h1>Pengeluaran <span>terkendali.</span></h1><p class="subtitle">Catat biaya kedai dan pantau total pengeluaran per periode.</p></div><span class="date-chip" id="expense-updated">Data aktual</span></div>
+          <section class="expense-overview-grid">
+            <section class="panel expense-form-panel"><div class="panel-heading"><div><h2>Input pengeluaran</h2><p>Catat pengeluaran yang terjadi hari ini.</p></div></div>
+              <form id="expense-form">
+                <label class="field"><span>Kategori pengeluaran</span><select name="category" required><option value="bahan_baku">Bahan baku</option><option value="operasional">Operasional</option><option value="lain_lain">Lain-lain</option></select></label>
+                <label class="field"><span>Keterangan</span><input name="description" maxlength="120" required placeholder="Contoh: Beli susu dan biji kopi" /></label>
+                <label class="field"><span>Jumlah (Rp)</span><input name="amount" type="number" min="1" max="2147483647" step="1" inputmode="numeric" required placeholder="150000" /></label>
+                <p class="form-error" id="expense-error" role="alert"></p>
+                <button class="primary-button full-button" type="submit">Simpan pengeluaran</button>
+              </form>
+            </section>
+            <section class="expense-summary-section"><div class="section-heading"><div><p class="eyebrow">RINGKASAN PENGELUARAN</p><h2>Biaya berdasarkan periode.</h2><p>Total dari pengeluaran yang dicatat.</p></div></div>
+              <div class="sales-summary-grid expense-summary-grid">
+                <article class="sales-summary-card"><span>Hari ini</span><strong id="expense-total-day">Rp 0</strong><small id="expense-count-day">0 catatan</small></article>
+                <article class="sales-summary-card"><span>Minggu ini</span><strong id="expense-total-week">Rp 0</strong><small id="expense-count-week">0 catatan</small></article>
+                <article class="sales-summary-card"><span>Bulan ini</span><strong id="expense-total-month">Rp 0</strong><small id="expense-count-month">0 catatan</small></article>
+              </div>
+            </section>
+          </section>
+          <section class="panel report-filter-panel expense-filter-panel">
+            <label class="field"><span>Periode laporan</span><select id="expense-period"><option value="day">Harian</option><option value="week">Mingguan</option><option value="month">Bulanan</option></select></label>
+            <label class="field"><span>Tanggal acuan</span><input id="expense-date" type="date" /></label>
+            <button class="primary-button" id="refresh-expenses" type="button">Tampilkan laporan</button>
+          </section>
+          <section class="report-stat-grid" aria-label="Statistik pengeluaran">
+            <article class="sales-summary-card report-stat-card"><span>Total pengeluaran</span><strong id="expense-report-total">Rp 0</strong><small id="expense-range-label">—</small></article>
+            <article class="sales-summary-card report-stat-card"><span>Jumlah catatan</span><strong id="expense-report-count">0</strong><small>Pengeluaran tercatat</small></article>
+            <article class="sales-summary-card report-stat-card"><span>Rata-rata pengeluaran</span><strong id="expense-report-average">Rp 0</strong><small>Nilai rata-rata per catatan</small></article>
+          </section>
+          <div class="report-content-grid">
+            <section class="panel report-chart-panel"><div class="panel-heading"><div><h2 id="expense-chart-title">Tren pengeluaran</h2><p id="expense-chart-caption">Total biaya tiap interval.</p></div></div><div class="chart-scroll"><svg id="expense-chart" viewBox="0 0 760 280" role="img" aria-label="Diagram batang pengeluaran"></svg></div></section>
+            <section class="panel report-payment-panel"><div class="panel-heading"><div><h2>Pengeluaran per kategori</h2><p>Komposisi biaya pada periode ini.</p></div></div><div class="payment-chart-wrap"><div class="payment-donut" id="expense-donut"><div><span>Total</span><strong id="expense-donut-total">Rp 0</strong></div></div><div class="payment-legend" id="expense-category-legend"></div></div></section>
+          </div>
+          <section class="panel report-transactions-panel"><div class="panel-heading"><div><h2>Rincian pengeluaran</h2><p id="expense-list-caption">Pengeluaran pada periode yang dipilih.</p></div></div><div class="table-wrap"><table><thead><tr><th>Tanggal &amp; waktu</th><th>Dicatat oleh</th><th>Kategori</th><th>Keterangan</th><th>Jumlah</th></tr></thead><tbody id="expense-list"></tbody></table></div><div class="empty-state" id="expense-empty" hidden>Belum ada pengeluaran pada periode ini.</div></section>
         </section>
         </div>
       </main>

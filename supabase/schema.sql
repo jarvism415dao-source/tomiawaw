@@ -47,6 +47,16 @@ create table if not exists public.sales (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.expenses (
+  id uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  created_by uuid not null references auth.users(id),
+  category text not null check (category in ('bahan_baku', 'operasional', 'lain_lain')),
+  description text not null check (char_length(trim(description)) between 1 and 120),
+  amount integer not null check (amount > 0),
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.sale_items (
   id uuid primary key default gen_random_uuid(),
   sale_id uuid not null references public.sales(id) on delete cascade,
@@ -70,6 +80,10 @@ create index if not exists menu_items_business_active_idx
   on public.menu_items (business_id, active, category);
 create index if not exists sales_business_created_idx
   on public.sales (business_id, created_at desc);
+create index if not exists expenses_business_created_idx
+  on public.expenses (business_id, created_at desc);
+create index if not exists expenses_business_category_created_idx
+  on public.expenses (business_id, category, created_at desc);
 create index if not exists attendance_business_time_idx
   on public.attendance_events (business_id, occurred_at desc);
 create index if not exists attendance_user_time_idx
@@ -261,6 +275,7 @@ alter table public.business_members enable row level security;
 alter table public.invitations enable row level security;
 alter table public.menu_items enable row level security;
 alter table public.sales enable row level security;
+alter table public.expenses enable row level security;
 alter table public.sale_items enable row level security;
 alter table public.attendance_events enable row level security;
 
@@ -286,6 +301,16 @@ create policy "Managers can update menu items" on public.menu_items
 drop policy if exists "Members can read business sales" on public.sales;
 create policy "Members can read business sales" on public.sales
   for select to authenticated using (public.is_business_member(business_id));
+drop policy if exists "Managers can view business expenses" on public.expenses;
+create policy "Managers can view business expenses" on public.expenses
+  for select to authenticated using (public.is_business_manager(business_id));
+drop policy if exists "Managers can record business expenses" on public.expenses;
+create policy "Managers can record business expenses" on public.expenses
+  for insert to authenticated
+  with check (
+    created_by = auth.uid()
+    and public.is_business_manager(business_id)
+  );
 drop policy if exists "Members can read sale items" on public.sale_items;
 create policy "Members can read sale items" on public.sale_items
   for select to authenticated using (
@@ -299,9 +324,10 @@ create policy "Members can read permitted attendance" on public.attendance_event
   );
 
 revoke all on public.businesses, public.business_members, public.invitations,
-  public.menu_items, public.sales, public.sale_items, public.attendance_events from anon;
+  public.menu_items, public.sales, public.expenses, public.sale_items, public.attendance_events from anon;
 grant select on public.businesses, public.business_members, public.menu_items,
   public.sales, public.sale_items, public.attendance_events to authenticated;
+grant select, insert on public.expenses to authenticated;
 grant insert, update on public.menu_items to authenticated;
 grant usage on schema public to authenticated;
 

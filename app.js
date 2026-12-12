@@ -138,10 +138,11 @@ function apiError(payload, status) {
   const message = payload?.msg || payload?.message || payload?.error_description || payload?.error;
   if (
     code === "PGRST205" ||
-    (typeof message === "string" && /business_members.*schema cache|schema cache.*business_members|public\.business_members/i.test(message))
+    (typeof message === "string" && /schema cache.*public\.|public\..*schema cache/i.test(message))
   ) {
+    const tableName = message?.match(/table ['"]public\.([^'"]+)['"]/i)?.[1];
     return new Error(
-      "Tabel workspace belum tersedia di Supabase. Buka SQL Editor pada project yang URL-nya sama dengan aplikasi, jalankan seluruh file supabase/schema.sql, lalu muat ulang halaman.",
+      `Tabel${tableName ? ` public.${tableName}` : " workspace"} belum tersedia di Supabase. Buka SQL Editor pada project yang URL-nya sama dengan aplikasi, jalankan ulang seluruh file supabase/schema.sql, lalu muat ulang halaman.`,
     );
   }
   if (code === "PGRST202" && /create_business|create_invitation|accept_invitation|create_sale|toggle_attendance/i.test(message || "")) {
@@ -268,12 +269,12 @@ function getSalesRange(period, dateValue) {
   throw new Error("Pilih periode harian, mingguan, atau bulanan.");
 }
 
-async function fetchSalesRange(start, end) {
-  const sales = [];
+async function fetchBusinessRows(table, columns, start, end) {
+  const rows = [];
   const pageSize = 1000;
   for (let offset = 0; ; offset += pageSize) {
     const params = new URLSearchParams({
-      select: "id,cashier_id,total,payment_method,created_at",
+      select: columns,
       business_id: `eq.${membership.business_id}`,
       created_at: `gte.${start.toISOString()}`,
       and: `(created_at.lt.${end.toISOString()})`,
@@ -281,10 +282,18 @@ async function fetchSalesRange(start, end) {
       limit: String(pageSize),
       offset: String(offset),
     });
-    const page = await api(`sales?${params}`);
-    sales.push(...page);
-    if (page.length < pageSize) return sales;
+    const page = await api(`${table}?${params}`);
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
   }
+}
+
+async function fetchSalesRange(start, end) {
+  return fetchBusinessRows("sales", "id,cashier_id,total,payment_method,created_at", start, end);
+}
+
+async function fetchExpensesRange(start, end) {
+  return fetchBusinessRows("expenses", "id,created_by,category,description,amount,created_at", start, end);
 }
 
 function formatTime(date) {
@@ -469,6 +478,41 @@ async function loadOwnerSalesInsights() {
   setSummary("month", sales.filter((sale) => new Date(sale.created_at) >= monthStart));
 }
 
+function expenseCategoryLabel(category) {
+  return {
+    bahan_baku: "Bahan baku",
+    operasional: "Operasional",
+    lain_lain: "Lain-lain",
+  }[category] || "Lain-lain";
+}
+
+function expenseSummary(expenses) {
+  const total = expenses.reduce((sum, expense) => sum + Number(expense.amount), 0);
+  return { total, count: expenses.length, average: expenses.length ? total / expenses.length : 0 };
+}
+
+function setExpenseSummary(period, expenses) {
+  const summary = expenseSummary(expenses);
+  document.querySelector(`#expense-total-${period}`).textContent = money(summary.total);
+  document.querySelector(`#expense-count-${period}`).textContent =
+    `${summary.count.toLocaleString("id-ID")} catatan`;
+}
+
+async function loadExpenseOverview() {
+  if (!["owner", "manager"].includes(membership?.role)) return;
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(todayStart);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const weekStart = startOfWeek(now);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const from = weekStart < monthStart ? weekStart : monthStart;
+  const expenses = await fetchExpensesRange(from, tomorrow);
+  setExpenseSummary("day", expenses.filter((expense) => new Date(expense.created_at) >= todayStart));
+  setExpenseSummary("week", expenses.filter((expense) => new Date(expense.created_at) >= weekStart));
+  setExpenseSummary("month", expenses.filter((expense) => new Date(expense.created_at) >= monthStart));
+}
+
 const svgNamespace = "http://www.w3.org/2000/svg";
 
 function svgElement(name, attrs = {}) {
@@ -477,19 +521,22 @@ function svgElement(name, attrs = {}) {
   return node;
 }
 
-function renderSalesChart(sales, range, period) {
-  const chart = document.querySelector("#sales-chart");
+function renderAmountChart(records, range, period, metric = "penjualan") {
+  const isExpense = metric === "pengeluaran";
+  const chart = document.querySelector(isExpense ? "#expense-chart" : "#sales-chart");
+  const titleNode = document.querySelector(isExpense ? "#expense-chart-title" : "#sales-chart-title");
+  const captionNode = document.querySelector(isExpense ? "#expense-chart-caption" : "#sales-chart-caption");
   chart.replaceChildren();
-  chart.setAttribute("aria-label", `Diagram batang penjualan ${period === "day" ? "per jam" : "per hari"}: ${range.label}`);
+  chart.setAttribute("aria-label", `Diagram batang ${metric} ${period === "day" ? "per jam" : "per hari"}: ${range.label}`);
   const buckets = Array.from({ length: range.bucketCount }, () => 0);
-  for (const sale of sales) {
-    const date = new Date(sale.created_at);
+  for (const record of records) {
+    const date = new Date(record.created_at);
     const index = period === "day"
       ? date.getHours()
       : period === "week"
         ? (date.getDay() + 6) % 7
         : date.getDate() - 1;
-    if (index >= 0 && index < buckets.length) buckets[index] += Number(sale.total);
+    if (index >= 0 && index < buckets.length) buckets[index] += Number(isExpense ? record.amount : record.total);
   }
 
   const width = 760;
@@ -556,30 +603,30 @@ function renderSalesChart(sales, range, period) {
       chart.append(tickLabel);
     }
   });
-  document.querySelector("#sales-chart-title").textContent =
-    period === "day" ? "Penjualan per jam" : period === "week" ? "Penjualan per hari" : "Tren penjualan harian";
-  document.querySelector("#sales-chart-caption").textContent =
-    `Omzet ${period === "day" ? "tiap jam" : "per hari"} · ${sales.length.toLocaleString("id-ID")} transaksi`;
+  const label = metric === "penjualan" ? "Penjualan" : "Pengeluaran";
+  titleNode.textContent =
+    period === "day" ? `${label} per jam` : period === "week" ? `${label} per hari` : `Tren ${metric} harian`;
+  captionNode.textContent =
+    `${isExpense ? "Total pengeluaran" : "Omzet"} ${period === "day" ? "tiap jam" : "per hari"} · ${records.length.toLocaleString("id-ID")} ${isExpense ? "catatan" : "transaksi"}`;
 }
 
-function renderPaymentBreakdown(sales) {
-  const labels = { cash: "Tunai", qris: "QRIS", debit: "Kartu debit", transfer: "Transfer" };
-  const colors = { cash: "#315f46", qris: "#82a98d", debit: "#b8d0bd", transfer: "#e5c28d" };
-  const totals = new Map(Object.keys(labels).map((method) => [method, 0]));
-  for (const sale of sales) {
-    totals.set(sale.payment_method, (totals.get(sale.payment_method) || 0) + Number(sale.total));
+function renderCategoryBreakdown(records, categoryKey, amountKey, labels, colors, donutId, totalId, legendId) {
+  const totals = new Map(Object.keys(labels).map((category) => [category, 0]));
+  for (const record of records) {
+    const category = record[categoryKey];
+    totals.set(category, (totals.get(category) || 0) + Number(record[amountKey]));
   }
   const grandTotal = [...totals.values()].reduce((sum, total) => sum + total, 0);
   let current = 0;
   const slices = [...totals].map(([method, total]) => {
     const start = current;
     current += grandTotal ? total / grandTotal * 100 : 0;
-    return `${colors[method] || "#bdc8bf"} ${start}% ${current}%`;
+    return `${colors[method] || colors.lain_lain || "#bdc8bf"} ${start}% ${current}%`;
   });
-  document.querySelector("#payment-donut").style.background =
+  document.querySelector(`#${donutId}`).style.background =
     `conic-gradient(${grandTotal ? slices.join(", ") : "#eef1ed 0 100%"})`;
-  document.querySelector("#payment-total").textContent = formatCompact(grandTotal);
-  const legend = document.querySelector("#payment-legend");
+  document.querySelector(`#${totalId}`).textContent = formatCompact(grandTotal);
+  const legend = document.querySelector(`#${legendId}`);
   legend.replaceChildren();
   for (const [method, total] of totals) {
     const row = el("div", "payment-legend-row");
@@ -618,8 +665,65 @@ async function loadSalesReport() {
       rows.append(row);
     }
     document.querySelector("#report-sales-empty").hidden = sales.length > 0;
-    renderSalesChart(sales, range, period);
-    renderPaymentBreakdown(sales);
+    renderAmountChart(sales, range, period);
+    renderCategoryBreakdown(
+      sales,
+      "payment_method",
+      "total",
+      { cash: "Tunai", qris: "QRIS", debit: "Kartu debit", transfer: "Transfer" },
+      { cash: "#315f46", qris: "#82a98d", debit: "#b8d0bd", transfer: "#e5c28d" },
+      "payment-donut",
+      "payment-total",
+      "payment-legend",
+    );
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function loadExpenseReport() {
+  const period = document.querySelector("#expense-period").value;
+  const range = getSalesRange(period, document.querySelector("#expense-date").value);
+  const button = document.querySelector("#refresh-expenses");
+  button.disabled = true;
+  try {
+    const expenses = await fetchExpensesRange(range.start, range.end);
+    const summary = expenseSummary(expenses);
+    document.querySelector("#expense-report-total").textContent = money(summary.total);
+    document.querySelector("#expense-report-count").textContent = summary.count.toLocaleString("id-ID");
+    document.querySelector("#expense-report-average").textContent = money(summary.average);
+    document.querySelector("#expense-range-label").textContent = range.label;
+    document.querySelector("#expense-list-caption").textContent =
+      `${summary.count.toLocaleString("id-ID")} catatan · ${range.label}${expenses.length > 100 ? " · menampilkan 100 catatan terbaru" : ""}`;
+    document.querySelector("#expense-updated").textContent = `Diperbarui ${formatTime(new Date())}`;
+    const rows = document.querySelector("#expense-list");
+    rows.replaceChildren();
+    for (const expense of [...expenses].reverse().slice(0, 100)) {
+      const row = document.createElement("tr");
+      const author = team.find((person) => person.user_id === expense.created_by)?.display_name || "Pegawai";
+      for (const value of [
+        formatDateTime(expense.created_at),
+        author,
+        expenseCategoryLabel(expense.category),
+        expense.description,
+        money(expense.amount),
+      ]) {
+        row.append(el("td", "", value));
+      }
+      rows.append(row);
+    }
+    document.querySelector("#expense-empty").hidden = expenses.length > 0;
+    renderAmountChart(expenses, range, period, "pengeluaran");
+    renderCategoryBreakdown(
+      expenses,
+      "category",
+      "amount",
+      { bahan_baku: "Bahan baku", operasional: "Operasional", lain_lain: "Lain-lain" },
+      { bahan_baku: "#315f46", operasional: "#82a98d", lain_lain: "#e5c28d" },
+      "expense-donut",
+      "expense-donut-total",
+      "expense-category-legend",
+    );
   } finally {
     button.disabled = false;
   }
@@ -690,6 +794,7 @@ async function loadWorkspace() {
   const isOwner = membership.role === "owner";
   document.querySelector("#reports-nav").hidden = !isOwner;
   document.querySelector("#owner-sales-overview").hidden = !isOwner;
+  document.querySelector("#expenses-nav").hidden = !canManage;
   document.querySelector("#invite-card").hidden = !canManage;
   document.querySelector("#menu-management-card").hidden = !canManage;
   document.querySelector("#add-menu-button").hidden = !canManage;
@@ -698,6 +803,7 @@ async function loadWorkspace() {
     loadSales(),
     loadAttendance(),
     ...(isOwner ? [loadOwnerSalesInsights()] : []),
+    ...(canManage ? [loadExpenseOverview()] : []),
   ]);
   setStatus("Tersinkron");
   const pendingToken = localStorage.getItem(pendingInviteKey);
@@ -709,7 +815,8 @@ async function loadWorkspace() {
 
 function setView(view) {
   if (view === "reports" && membership?.role !== "owner") view = "finance";
-  const label = { finance: "Ringkasan", pos: "Kasir / POS", attendance: "Absensi", reports: "Laporan penjualan", settings: "Pengaturan" }[view] || "Ringkasan";
+  if (view === "expenses" && !["owner", "manager"].includes(membership?.role)) view = "finance";
+  const label = { finance: "Ringkasan", pos: "Kasir / POS", attendance: "Absensi", reports: "Laporan penjualan", expenses: "Pengeluaran", settings: "Pengaturan" }[view] || "Ringkasan";
   document.querySelector("#breadcrumb-view").textContent = label;
   document.querySelectorAll(".nav-item[data-view]").forEach((button) => {
     const selected = button.dataset.view === view;
@@ -730,6 +837,10 @@ function setView(view) {
   }
   if (view === "reports") {
     loadSalesReport().catch((error) => setStatus(error.message, true));
+  }
+  if (view === "expenses") {
+    loadExpenseOverview().catch((error) => setStatus(error.message, true));
+    loadExpenseReport().catch((error) => setStatus(error.message, true));
   }
 }
 
@@ -806,6 +917,17 @@ document.querySelector("#report-period").addEventListener("change", () => {
 });
 document.querySelector("#report-date").addEventListener("change", () => {
   loadSalesReport().catch((error) => setStatus(error.message, true));
+});
+
+document.querySelector("#expense-date").value = dateOnly(new Date());
+document.querySelector("#refresh-expenses").addEventListener("click", () => {
+  loadExpenseReport().catch((error) => setStatus(error.message, true));
+});
+document.querySelector("#expense-period").addEventListener("change", () => {
+  loadExpenseReport().catch((error) => setStatus(error.message, true));
+});
+document.querySelector("#expense-date").addEventListener("change", () => {
+  loadExpenseReport().catch((error) => setStatus(error.message, true));
 });
 
 document.querySelector("#auth-toggle").addEventListener("click", () => {
@@ -943,6 +1065,45 @@ document.querySelector("#menu-form").addEventListener("submit", async (event) =>
   }
 });
 
+document.querySelector("#expense-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const expenseForm = event.currentTarget;
+  const button = expenseForm.querySelector('button[type="submit"]');
+  const data = new FormData(expenseForm);
+  const amount = Number(data.get("amount"));
+  const description = String(data.get("description")).trim();
+  showWorkspaceError("expense-error");
+  if (!Number.isSafeInteger(amount) || amount < 1 || amount > 2147483647) {
+    showWorkspaceError("expense-error", "Masukkan jumlah rupiah bulat antara Rp1 dan Rp2.147.483.647.");
+    return;
+  }
+  if (!description || description.length > 120) {
+    showWorkspaceError("expense-error", "Keterangan wajib diisi dan maksimal 120 karakter.");
+    return;
+  }
+  button.disabled = true;
+  try {
+    await api("expenses", {
+      method: "POST",
+      body: {
+        business_id: membership.business_id,
+        created_by: session.user.id,
+        category: String(data.get("category")),
+        description,
+        amount,
+      },
+    });
+    expenseForm.reset();
+    await Promise.all([loadExpenseOverview(), loadExpenseReport()]);
+    setStatus("Pengeluaran tersimpan");
+  } catch (error) {
+    showWorkspaceError("expense-error", error.message);
+    setStatus("Gagal menyimpan pengeluaran", true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.querySelector("#checkout-button").addEventListener("click", async () => {
   const button = document.querySelector("#checkout-button");
   button.disabled = true;
@@ -1058,6 +1219,12 @@ window.setInterval(() => {
       loadSalesReport().catch((error) => setStatus(error.message, true));
     }
   }
+  if (["owner", "manager"].includes(membership.role)) {
+    loadExpenseOverview().catch((error) => setStatus(error.message, true));
+    if (document.querySelector('[data-panel="expenses"]:not([hidden])')) {
+      loadExpenseReport().catch((error) => setStatus(error.message, true));
+    }
+  }
   if (document.querySelector('[data-panel="pos"]:not([hidden])')) {
     loadMenu().catch((error) => setStatus(error.message, true));
   }
@@ -1071,6 +1238,12 @@ document.addEventListener("visibilitychange", () => {
       loadOwnerSalesInsights().catch((error) => setStatus(error.message, true));
       if (document.querySelector('[data-panel="reports"]:not([hidden])')) {
         loadSalesReport().catch((error) => setStatus(error.message, true));
+      }
+    }
+    if (["owner", "manager"].includes(membership.role)) {
+      loadExpenseOverview().catch((error) => setStatus(error.message, true));
+      if (document.querySelector('[data-panel="expenses"]:not([hidden])')) {
+        loadExpenseReport().catch((error) => setStatus(error.message, true));
       }
     }
   }

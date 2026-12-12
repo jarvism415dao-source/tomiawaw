@@ -179,6 +179,20 @@ h1 span { color: var(--green); }
 .payment-legend-row span { color: #7d887f; font-size: 9px; }
 .payment-legend-row strong { color: #455148; font-size: 9px; font-weight: 600; }
 .report-transactions-panel { margin-top: 14px; }
+.expense-overview-grid { display: grid; grid-template-columns: minmax(270px, .75fr) minmax(0, 1.5fr); gap: 14px; align-items: stretch; }
+.expense-form-panel { padding: 18px; }
+.expense-form-panel form { display: grid; gap: 12px; margin-top: 16px; }
+.expense-form-panel .field { font-size: 9px; }
+.expense-form-panel input, .expense-form-panel select { width: 100%; height: 38px; padding: 0 10px; border: 1px solid #e6eae6; border-radius: 6px; background: #fff; color: #414d44; outline: none; font-size: 10px; }
+.expense-form-panel input:focus, .expense-form-panel select:focus { border-color: #80a58c; box-shadow: 0 0 0 2px #eaf2ec; }
+.expense-summary-section { min-width: 0; padding: 2px 0; }
+.expense-summary-section .section-heading { align-items: flex-start; margin: 0 0 12px; }
+.expense-summary-grid { grid-template-columns: 1fr; }
+.expense-summary-grid .sales-summary-card { min-height: 72px; justify-content: center; }
+.expense-summary-grid .sales-summary-card > strong { font-size: 16px; }
+.expense-filter-panel { margin-top: 14px; }
+[data-panel="expenses"] .chart-bar { fill: #b87952; }
+[data-panel="expenses"] .chart-bar:hover { fill: #8d4e2f; }
 
 [hidden] { display: none !important; }
 .status-error { color: #b54747; }
@@ -278,7 +292,7 @@ td:last-child { color: #33483a; font-weight: 700; }
   .brand-mark svg { width: 22px; height: 22px; }
   .brand-name { font-size: 14px; }
   .workspace-label, .sidebar-note, .sidebar-footer { display: none; }
-  .nav-item { width: auto; flex: 1 0 20%; justify-content: center; gap: 5px; padding: 8px 3px; font-size: 8px; }
+  .nav-item { width: auto; flex: 1 0 32%; justify-content: center; gap: 5px; padding: 8px 3px; font-size: 8px; }
   .nav-item svg { width: 14px; height: 14px; }
   .main-content { margin-left: 0; padding: 0 20px; }
   .topbar { height: 50px; }
@@ -288,6 +302,9 @@ td:last-child { color: #33483a; font-weight: 700; }
   .pos-layout { grid-template-columns: 1fr; }
   .cart-panel { position: static; }
   .settings-grid { grid-template-columns: 1fr; }
+  .expense-overview-grid { grid-template-columns: 1fr; }
+  .expense-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .expense-summary-grid .sales-summary-card { min-height: 85px; }
   .report-content-grid { grid-template-columns: 1fr; }
   .report-payment-panel .payment-chart-wrap { flex-direction: row; justify-content: center; }
   .report-payment-panel .payment-legend { max-width: 260px; }
@@ -320,7 +337,7 @@ td:last-child { color: #33483a; font-weight: 700; }
   .breakdown-panel > .breakdown-total, .breakdown-panel > .breakdown-row { grid-column: 1; }
   .breakdown-panel > .breakdown-total { grid-column: 1; }
   .page-footer { gap: 12px; font-size: 7px; }
-  .nav-item { flex-basis: 21%; }
+  .nav-item { flex-basis: 32%; }
   .auth-card { padding: 21px 17px; }
   .menu-panel, .cart-panel, .recent-sales-panel, .attendance-list-panel, .settings-card { padding: 14px; }
   .attendance-hero { align-items: flex-start; flex-direction: column; padding: 18px; }
@@ -336,4 +353,5 @@ td:last-child { color: #33483a; font-weight: 700; }
   .report-filter-panel > button { width: 100%; }
   .report-chart-panel, .report-payment-panel, .report-transactions-panel { padding: 13px; }
   .report-payment-panel .payment-chart-wrap { align-items: center; flex-direction: column; }
+  .expense-summary-grid { grid-template-columns: 1fr; }
 }
