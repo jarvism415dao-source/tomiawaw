@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f7f4" />
+    <title>KopiKita — Kalkulator Keuangan F&B</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="KopiKita beranda">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none"><path d="M8 11h15v9a7 7 0 0 1-7 7h-1a7 7 0 0 1-7-7v-9Z" stroke="currentColor" stroke-width="2.2"/><path d="M23 13h2a3.5 3.5 0 1 1 0 7h-3M12 5c0 2 2 2 2 4m5-4c0 2-2 2-2 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </span>
+          <span class="brand-name">kopikita<span>finance</span></span>
+        </a>
+        <div class="workspace-label">WORKSPACE</div>
+        <button class="nav-item active" type="button" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/></svg>
+          Ringkasan
+        </button>
+        <div class="sidebar-note">
+          <div class="note-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18m5-13.5c0-1.4-1.5-2.5-5-2.5s-5 1.1-5 2.5 1.5 2.5 5 2.5 5 1.1 5 2.5-1.5 2.5-5 2.5-5-1.1-5-2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+          <p>Kenali angka bisnis,<br /><strong>kuasai setiap cangkir.</strong></p>
+        </div>
+        <div class="sidebar-footer">
+          <span class="avatar">KK</span>
+          <span class="profile-copy"><strong>Bisnis Kopi Saya</strong><small>Paket Starter</small></span>
+          <span class="more">···</span>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumbs">Workspace <span>/</span> <strong>Ringkasan</strong></div>
+          <div class="top-actions">
+            <span class="autosave"><i></i> Tersimpan otomatis</span>
+            <button class="icon-button" id="reset-button" type="button" aria-label="Reset semua angka" title="Reset semua angka">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.4-5.9L3.5 8.5M3.5 4.5v4h4m4.5-1v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">DASHBOARD KEUANGAN</p>
+            <h1>Bisnis kopi, makin <span>terukur.</span></h1>
+            <p class="subtitle">Simulasikan pendapatan dan cek kesehatan keuangan kedai kamu.</p>
+          </div>
+          <label class="period-select">Periode
+            <span class="select-wrap"><select id="period-select" aria-label="Periode laporan"><option value="bulan">Per bulan</option><option value="minggu">Per minggu</option></select><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+          </label>
+        </section>
+
+        <section class="metrics-grid" aria-label="Ringkasan keuangan">
+          <article class="metric-card revenue-card">
+            <div class="metric-top"><span class="metric-label">Estimasi pendapatan</span><span class="metric-icon revenue-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+            <strong class="metric-value" id="revenue-value">Rp 0</strong>
+            <span class="metric-foot">Berdasarkan estimasi penjualan</span>
+          </article>
+          <article class="metric-card">
+            <div class="metric-top"><span class="metric-label">Laba bersih</span><span class="metric-icon profit-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18m5-13.5c0-1.4-1.5-2.5-5-2.5s-5 1.1-5 2.5 1.5 2.5 5 2.5 5 1.1 5 2.5-1.5 2.5-5 2.5-5-1.1-5-2.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></div>
+            <strong class="metric-value" id="profit-value">Rp 0</strong>
+            <span class="metric-foot"><span class="profit-badge" id="profit-margin">0%</span> margin keuntungan</span>
+          </article>
+          <article class="metric-card">
+            <div class="metric-top"><span class="metric-label">Titik impas (BEP)</span><span class="metric-icon bep-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 18.5h16M6.5 15V9m5.5 6V5m5.5 10v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span></div>
+            <strong class="metric-value" id="bep-value">0 <small>transaksi/hari</small></strong>
+            <span class="metric-foot">Minimal untuk menutup biaya</span>
+          </article>
+        </section>
+
+        <div class="content-grid">
+          <section class="panel calculator-panel">
+            <div class="panel-heading">
+              <div><h2>Simulasi keuangan</h2><p>Ubah asumsi untuk melihat proyeksi bisnis.</p></div>
+              <span class="edit-pill"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m10.5 3.5 2 2m-8 7 2.8-.6 6-6a1.4 1.4 0 0 0-2-2l-6 6-.8 2.6ZM4 14h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg> Bisa diedit</span>
+            </div>
+            <form id="finance-form">
+              <div class="section-caption"><span class="section-number">01</span><span>PROYEKSI PENJUALAN</span></div>
+              <div class="form-grid sales-grid">
+                <label class="field"><span>Transaksi per hari</span><span class="input-wrap"><input name="transactions" type="number" min="0" step="1" value="120" inputmode="numeric" /><span class="unit">transaksi</span></span></label>
+                <label class="field"><span>Rata-rata nilai transaksi</span><span class="input-wrap"><span class="prefix">Rp</span><input name="averageOrder" type="number" min="0" step="1000" value="28000" inputmode="numeric" /></span></label>
+                <label class="field"><span>Hari operasional</span><span class="input-wrap"><input name="operatingDays" type="number" min="1" max="31" step="1" value="30" inputmode="numeric" /><span class="unit">hari/bulan</span></span></label>
+                <label class="field"><span>Biaya bahan baku</span><span class="input-wrap"><input name="cogsPercent" type="number" min="0" max="100" step="1" value="32" inputmode="decimal" /><span class="unit">%</span></span></label>
+              </div>
+              <div class="section-caption expense-caption"><span class="section-number">02</span><span>BIAYA OPERASIONAL / BULAN</span></div>
+              <div class="form-grid expense-grid">
+                <label class="field"><span>Sewa tempat</span><span class="input-wrap"><span class="prefix">Rp</span><input name="rent" type="number" min="0" step="100000" value="8000000" inputmode="numeric" /></span></label>
+                <label class="field"><span>Gaji karyawan</span><span class="input-wrap"><span class="prefix">Rp</span><input name="payroll" type="number" min="0" step="100000" value="15000000" inputmode="numeric" /></span></label>
+                <label class="field"><span>Utilitas &amp; internet</span><span class="input-wrap"><span class="prefix">Rp</span><input name="utilities" type="number" min="0" step="100000" value="1500000" inputmode="numeric" /></span></label>
+                <label class="field"><span>Marketing</span><span class="input-wrap"><span class="prefix">Rp</span><input name="marketing" type="number" min="0" step="100000" value="1000000" inputmode="numeric" /></span></label>
+                <label class="field"><span>Biaya lainnya</span><span class="input-wrap"><span class="prefix">Rp</span><input name="other" type="number" min="0" step="100000" value="500000" inputmode="numeric" /></span></label>
+              </div>
+            </form>
+            <div class="formula-note"><span class="info-mark">i</span><span>Angka di atas adalah estimasi. Sesuaikan dengan kondisi kedai kamu.</span></div>
+          </section>
+
+          <aside class="panel breakdown-panel">
+            <div class="panel-heading">
+              <div><h2>Rincian keuangan</h2><p>Proyeksi <span id="breakdown-period">per bulan</span></p></div>
+              <span class="breakdown-dots" aria-hidden="true">···</span>
+            </div>
+            <div class="breakdown-chart">
+              <div class="donut" id="donut-chart"><div class="donut-center"><span>Omzet</span><strong id="donut-revenue">Rp 0</strong></div></div>
+              <div class="legend">
+                <div><i class="legend-dot cogs-dot"></i><span>HPP / bahan baku</span><strong id="cogs-legend">Rp 0</strong></div>
+                <div><i class="legend-dot opex-dot"></i><span>Biaya operasional</span><strong id="opex-legend">Rp 0</strong></div>
+                <div><i class="legend-dot profit-dot"></i><span>Laba bersih</span><strong id="profit-legend">Rp 0</strong></div>
+              </div>
+            </div>
+            <div class="breakdown-total"><span>Total pendapatan</span><strong id="total-revenue">Rp 0</strong></div>
+            <div class="breakdown-row"><span><i class="row-marker cogs-marker"></i>Harga pokok penjualan</span><strong id="cogs-total">− Rp 0</strong></div>
+            <div class="breakdown-row"><span><i class="row-marker opex-marker"></i>Biaya operasional</span><strong id="opex-total">− Rp 0</strong></div>
+            <div class="breakdown-row net-row"><span><i class="row-marker profit-marker"></i>Laba bersih</span><strong id="net-total">Rp 0</strong></div>
+            <div class="health-tip" id="health-tip"><span class="tip-icon"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5a6 6 0 0 0-3.8 10.6c.7.6 1.1 1.3 1.2 2.1h5.2c.1-.8.5-1.5 1.2-2.1A6 6 0 0 0 10 2.5ZM8 18h4m-3.5-2.8h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><p><strong id="tip-title">Tips keuangan</strong><span id="tip-message">Masukkan asumsi untuk melihat tips.</span></p></div>
+          </aside>
+        </div>
+        <footer class="page-footer"><span>Made for your coffee business</span><span>Rupiah (IDR) · Estimasi, bukan laporan akuntansi</span></footer>
+      </main>
+    </div>
+  </body>
+</html>
