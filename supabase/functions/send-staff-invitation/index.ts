@@ -63,9 +63,12 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const { token } = await request.json();
+    const { token, mobile_app: mobileApp = false } = await request.json();
     if (typeof token !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)) {
       return jsonResponse({ error: "Undangan tidak valid." }, 400, origin);
+    }
+    if (typeof mobileApp !== "boolean") {
+      return jsonResponse({ error: "Jenis aplikasi tidak valid." }, 400, origin);
     }
 
     const userClient = createClient(supabaseUrl, anonKey, {
@@ -110,7 +113,11 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: "Hanya pemilik atau manajer yang dapat mengundang pegawai." }, 403, origin);
     }
 
-    const redirectUrl = new URL(`?invite=${encodeURIComponent(token)}`, appUrl.endsWith("/") ? appUrl : `${appUrl}/`).toString();
+    const redirectTarget = mobileApp ? "kopikita://auth-callback" : appUrl;
+    const redirectUrl = new URL(
+      `?invite=${encodeURIComponent(token)}`,
+      redirectTarget,
+    ).toString();
     const { error: sendError } = await adminClient.auth.admin.inviteUserByEmail(invitation.email, {
       data: { display_name: invitation.display_name },
       redirectTo: redirectUrl,

@@ -12,6 +12,20 @@ POS kasir, absensi pegawai, pengelolaan menu, dan kalkulator keuangan untuk bisn
 
 `supabase-config.js` berisi Project URL dan publishable key. Publishable key memang digunakan di browser; jangan pernah memasukkan `service_role` key atau password database ke file frontend.
 
+## Aplikasi Android (APK)
+
+Aplikasi Android KopiKita tersedia sebagai APK debug untuk uji coba. APK memuat workspace dari GitHub Pages sehingga membutuhkan koneksi internet. Untuk membuat undangan dari aplikasi Android membuka kembali APK setelah pegawai mengonfirmasi email:
+
+1. Di **Supabase → Authentication → URL Configuration → Redirect URLs**, tambahkan `kopikita://auth-callback`.
+2. Dari root repo, deploy ulang Edge Function supaya undangan yang dikirim dari aplikasi Android menggunakan tautan balik ke APK:
+   ```sh
+   supabase functions deploy send-staff-invitation
+   ```
+3. Setelah perubahan dipush ke branch `main`, buka tab **Actions → Build Android APK**, tunggu workflow selesai, lalu unduh artifact `kopikita-android-debug`.
+4. Ekstrak ZIP artifact di Android dan buka `app-debug.apk`. Jika diminta, izinkan instalasi dari sumber tersebut di pengaturan Android.
+
+APK ini untuk pengujian/internal, belum ditandatangani dengan kunci rilis Google Play. Link undangan yang dikirim dari website tetap membuka website; link dari APK kembali ke aplikasi bila APK terpasang.
+
 ## Undangan email melalui Gmail
 
 1. Pada Google Account pengirim, aktifkan verifikasi 2 langkah lalu buat **App Password** khusus Supabase.

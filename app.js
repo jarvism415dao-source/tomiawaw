@@ -230,7 +230,10 @@ async function sendStaffInvitation(token) {
       Authorization: `Bearer ${session.access_token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ token }),
+    body: JSON.stringify({
+      token,
+      mobile_app: Boolean(window.KopiKitaAndroid?.isNativeApp?.()),
+    }),
   }, "invitation");
   const payload = await response.json().catch(() => ({}));
   if (response.status === 404) {
