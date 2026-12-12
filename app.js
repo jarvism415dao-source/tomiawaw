@@ -199,6 +199,25 @@ async function rpc(name, body) {
   return api(`rpc/${name}`, { method: "POST", body });
 }
 
+async function sendStaffInvitation(token) {
+  if (session?.expires_at && session.expires_at < Date.now() / 1000 + 30) await refreshSession();
+  const response = await fetch(`${config.url}/functions/v1/send-staff-invitation`, {
+    method: "POST",
+    headers: {
+      apikey: config.publishableKey,
+      Authorization: `Bearer ${session.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ token }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (response.status === 404) {
+    throw new Error("Fungsi email undangan belum di-deploy ke Supabase. Deploy send-staff-invitation dari folder supabase/functions.");
+  }
+  if (!response.ok) throw apiError(payload, response.status);
+  return payload;
+}
+
 function setStatus(text, isError = false) {
   const status = document.querySelector("#connection-status");
   status.lastChild.textContent = ` ${text}`;
@@ -869,6 +888,29 @@ async function handleAuthCallback() {
   history.replaceState(null, "", window.location.pathname);
 }
 
+async function acceptInviteWithPassword(password) {
+  if (!session?.access_token) throw new Error("Sesi undangan tidak ditemukan. Buka kembali tautan dari email.");
+  const inviteToken = localStorage.getItem(pendingInviteKey);
+  if (!inviteToken) throw new Error("Kode undangan tidak ditemukan. Minta pemilik mengirim ulang undangan.");
+  const response = await fetch(`${config.url}/auth/v1/user`, {
+    method: "PUT",
+    headers: {
+      apikey: config.publishableKey,
+      Authorization: `Bearer ${session.access_token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ password }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw apiError(payload, response.status);
+  if (payload.id) session.user = payload;
+  await rpc("accept_invitation", {
+    p_token: inviteToken,
+    p_display_name: session.user.user_metadata?.display_name || null,
+  });
+  localStorage.removeItem(pendingInviteKey);
+}
+
 function setAuthMode(mode) {
   authMode = mode;
   const isSignup = mode === "signup";
@@ -1009,6 +1051,7 @@ document.querySelector("#setup-form").addEventListener("submit", async (event) =
 document.querySelector("#invite-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const inviteForm = event.currentTarget;
+  document.querySelector("#invite-result").hidden = true;
   showWorkspaceError("invite-error");
   const button = inviteForm.querySelector("button[type=submit]");
   const data = new FormData(inviteForm);
@@ -1019,7 +1062,9 @@ document.querySelector("#invite-form").addEventListener("submit", async (event) 
       p_email: String(data.get("email")).trim().toLowerCase(),
       p_display_name: String(data.get("displayName")).trim(),
     });
-    document.querySelector("#invite-code").textContent = token;
+    await sendStaffInvitation(token);
+    document.querySelector("#invite-success-message").textContent =
+      `Undangan terkirim ke ${String(data.get("email")).trim()}. Pegawai dapat membuat password melalui tautan email.`;
     document.querySelector("#invite-result").hidden = false;
     inviteForm.reset();
   } catch (error) {
@@ -1029,12 +1074,33 @@ document.querySelector("#invite-form").addEventListener("submit", async (event) 
   }
 });
 
-document.querySelector("#copy-invite").addEventListener("click", async () => {
+document.querySelector("#invite-password-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const invitePasswordForm = event.currentTarget;
+  const button = invitePasswordForm.querySelector('button[type="submit"]');
+  const data = new FormData(invitePasswordForm);
+  const password = String(data.get("password"));
+  const confirm = String(data.get("passwordConfirm"));
+  showWorkspaceError("invite-password-error");
+  if (password.length < 8) {
+    showWorkspaceError("invite-password-error", "Password minimal 8 karakter.");
+    return;
+  }
+  if (password !== confirm) {
+    showWorkspaceError("invite-password-error", "Konfirmasi password tidak cocok.");
+    return;
+  }
+  button.disabled = true;
   try {
-    await navigator.clipboard.writeText(document.querySelector("#invite-code").textContent);
-    document.querySelector("#copy-invite").textContent = "Tersalin";
-  } catch {
-    showWorkspaceError("invite-error", "Gagal menyalin kode. Pilih dan salin kodenya secara manual.");
+    await acceptInviteWithPassword(password);
+    invitePasswordForm.reset();
+    document.querySelector("#invite-password-screen").hidden = true;
+    await loadWorkspace();
+    setStatus("Akun siap digunakan");
+  } catch (error) {
+    showWorkspaceError("invite-password-error", error.message);
+  } finally {
+    button.disabled = false;
   }
 });
 
@@ -1193,10 +1259,19 @@ async function startApp() {
   try {
     await handleAuthCallback();
     if (session?.access_token) {
-      await loadWorkspace();
+      if (localStorage.getItem(pendingInviteKey)) {
+        document.querySelector("#auth-screen").hidden = true;
+        document.querySelector("#setup-screen").hidden = true;
+        document.querySelector("#workspace-view").hidden = true;
+        document.querySelector("#invite-password-screen").hidden = false;
+        setStatus("Undangan email terverifikasi");
+      } else {
+        await loadWorkspace();
+      }
     } else {
       document.querySelector("#workspace-view").hidden = true;
       document.querySelector("#setup-screen").hidden = true;
+      document.querySelector("#invite-password-screen").hidden = true;
       document.querySelector("#auth-screen").hidden = false;
       setStatus("Belum masuk");
     }

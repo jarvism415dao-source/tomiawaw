@@ -1,0 +1,4 @@
+project_id = "tomiawaw"
+
+[functions.send-staff-invitation]
+verify_jwt = true

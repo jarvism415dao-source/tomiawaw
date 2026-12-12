@@ -6,11 +6,30 @@ POS kasir, absensi pegawai, pengelolaan menu, dan kalkulator keuangan untuk bisn
 
 1. Buka **Supabase Dashboard → SQL Editor**, lalu jalankan seluruh isi `supabase/schema.sql`.
    Jika project sudah disiapkan sebelumnya, jalankan ulang script terbaru untuk menambahkan tabel pengeluaran dan kebijakan aksesnya.
-2. Pastikan **Authentication → URL Configuration → Redirect URLs** mengizinkan URL GitHub Pages dan alamat preview lokal.
+2. Pastikan **Authentication → URL Configuration → Redirect URLs** mengizinkan `https://jarvism415dao-source.github.io/tomiawaw/**` dan alamat preview lokal.
 3. Buka situs KopiKita. Pemilik membuat akun lalu membuat workspace bisnis pertama.
-4. Pemilik dapat menambahkan menu dan membuat kode undangan di **Pengaturan**. Pegawai membuat akun memakai email yang diundang, kemudian memasukkan kode undangan untuk bergabung.
+4. Pemilik dapat menambahkan menu dan mengirim undangan email melalui **Pengaturan**. Pegawai membuka tautan undangan, membuat password sendiri, lalu otomatis bergabung ke workspace.
 
 `supabase-config.js` berisi Project URL dan publishable key. Publishable key memang digunakan di browser; jangan pernah memasukkan `service_role` key atau password database ke file frontend.
+
+## Undangan email melalui Gmail
+
+1. Pada Google Account pengirim, aktifkan verifikasi 2 langkah lalu buat **App Password** khusus Supabase.
+2. Di **Supabase → Authentication → SMTP Settings**, aktifkan custom SMTP dan isi:
+   - Host: `smtp.gmail.com`
+   - Port: `465` (SSL) atau `587` (STARTTLS)
+   - Sender email dan username: alamat Gmail pengirim
+   - Password: App Password Gmail (bukan password login Google)
+   - Sender name: `KopiKita`
+3. Dari root repo, deploy Edge Function:
+   ```sh
+   supabase login
+   supabase link --project-ref uyxdudnktrbigmwnqcge
+   supabase functions deploy send-staff-invitation
+   ```
+4. Uji dari **Pengaturan → Undang pegawai**. Supabase mengirim tautan aman; pegawai membuat password sendiri setelah membuka tautan.
+
+Edge Function menggunakan `SUPABASE_SERVICE_ROLE_KEY` hanya di sisi server Supabase untuk mengirim email undangan. Jangan pernah menyalin key tersebut ke frontend atau membagikannya. App Password Gmail juga hanya dimasukkan di pengaturan SMTP Supabase, bukan ke chat atau repo.
 
 Jika aplikasi menampilkan `Could not find the table 'public.business_members' in the schema cache`, buka SQL Editor pada project yang URL-nya sama dengan `supabase-config.js`, jalankan ulang seluruh isi `supabase/schema.sql`, lalu muat ulang aplikasi. Script ini idempotent dan meminta PostgREST memuat ulang schema di akhir.
 
@@ -24,6 +43,7 @@ Jalankan server statis dari direktori ini, misalnya `python -m http.server 8000`
 - Ringkasan omzet aktual harian, mingguan, dan bulanan khusus pemilik bisnis.
 - Laporan penjualan dengan diagram tren dan komposisi metode pembayaran untuk periode harian, mingguan, atau bulanan.
 - Input pengeluaran kategori bahan baku, operasional, dan lain-lain, dengan ringkasan serta laporan harian, mingguan, dan bulanan untuk pemilik/manajer.
+- Undangan pegawai melalui email Supabase Auth dengan tautan untuk membuat password sendiri.
 - Transaksi, menu, dan absensi bersama dalam satu workspace Supabase.
 - Clock in / clock out dengan batas akses berbasis keanggotaan bisnis.
 - Kalkulator proyeksi omzet, HPP, biaya, laba, margin, dan BEP.

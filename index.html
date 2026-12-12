@@ -74,6 +74,18 @@
               <p class="form-error" id="setup-error" role="alert"></p><button class="primary-button full-button" type="submit">Lanjutkan</button></form>
           </section>
         </div>
+        <div id="invite-password-screen" class="auth-screen" hidden>
+          <section class="auth-card">
+            <p class="eyebrow">UNDANGAN KOPIKITA</p><h1>Buat <span>password akun.</span></h1>
+            <p class="subtitle">Undangan terverifikasi. Buat password pribadi untuk masuk ke workspace kedai.</p>
+            <form id="invite-password-form">
+              <label class="field"><span>Password baru</span><input name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="Minimal 8 karakter" /></label>
+              <label class="field"><span>Ulangi password</span><input name="passwordConfirm" type="password" autocomplete="new-password" minlength="8" required placeholder="Ketik ulang password" /></label>
+              <p class="form-error" id="invite-password-error" role="alert"></p>
+              <button class="primary-button full-button" type="submit">Buat password &amp; gabung</button>
+            </form>
+          </section>
+        </div>
         <div id="workspace-view">
         <section class="view-panel" data-panel="finance">
         <section class="page-heading">
@@ -181,7 +193,7 @@
           <div class="page-heading"><div><p class="eyebrow">PENGATURAN WORKSPACE</p><h1>Kelola <span>bisnis kamu.</span></h1><p class="subtitle">Undang tim dan kelola menu untuk semua perangkat.</p></div></div>
           <div class="settings-grid">
             <section class="panel settings-card"><div class="panel-heading"><div><h2>Informasi bisnis</h2><p id="business-description">Detail workspace aktif.</p></div></div><div class="business-name-card"><span>Nama bisnis</span><strong id="settings-business-name">—</strong><span>Peran kamu</span><strong id="settings-role">—</strong></div></section>
-            <section class="panel settings-card" id="invite-card"><div class="panel-heading"><div><h2>Undang pegawai</h2><p>Buat kode undangan untuk pegawai baru.</p></div></div><form id="invite-form"><label class="field"><span>Email pegawai</span><input name="email" type="email" required placeholder="pegawai@bisnis.com" /></label><label class="field"><span>Nama pegawai</span><input name="displayName" required placeholder="Nama lengkap" /></label><p class="form-error" id="invite-error" role="alert"></p><button class="primary-button" type="submit">Buat undangan</button></form><div class="invite-result" id="invite-result" hidden><span>Kode undangan — bagikan secara pribadi:</span><code id="invite-code"></code><button class="small-button" id="copy-invite" type="button">Salin kode</button></div></section>
+            <section class="panel settings-card" id="invite-card"><div class="panel-heading"><div><h2>Undang pegawai</h2><p>Undangan dikirim ke email pegawai.</p></div></div><form id="invite-form"><label class="field"><span>Email pegawai</span><input name="email" type="email" required placeholder="pegawai@gmail.com" /></label><label class="field"><span>Nama pegawai</span><input name="displayName" required placeholder="Nama lengkap" /></label><p class="form-error" id="invite-error" role="alert"></p><button class="primary-button" type="submit">Kirim undangan email</button></form><div class="invite-result" id="invite-result" hidden><span id="invite-success-message">Undangan email berhasil dikirim.</span></div></section>
             <section class="panel settings-card" id="menu-management-card"><div class="panel-heading"><div><h2>Tambah menu</h2><p>Menu akan langsung tersedia di kasir tim.</p></div></div><form id="menu-form"><label class="field"><span>Nama produk</span><input name="name" required placeholder="Es Kopi Susu" /></label><label class="field"><span>Kategori</span><input name="category" required placeholder="Kopi, Non-kopi, Makanan" /></label><label class="field"><span>Harga jual (Rp)</span><input name="price" type="number" min="1" step="1" required placeholder="22000" /></label><p class="form-error" id="menu-error" role="alert"></p><button class="primary-button" type="submit">Simpan menu</button></form><div id="managed-menu" class="managed-menu"></div></section>
           </div>
         </section>
