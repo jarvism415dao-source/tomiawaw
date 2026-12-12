@@ -134,7 +134,21 @@ function saveSession(value) {
 }
 
 function apiError(payload, status) {
+  const code = payload?.code;
   const message = payload?.msg || payload?.message || payload?.error_description || payload?.error;
+  if (
+    code === "PGRST205" ||
+    (typeof message === "string" && /business_members.*schema cache|schema cache.*business_members|public\.business_members/i.test(message))
+  ) {
+    return new Error(
+      "Tabel workspace belum tersedia di Supabase. Buka SQL Editor pada project yang URL-nya sama dengan aplikasi, jalankan seluruh file supabase/schema.sql, lalu muat ulang halaman.",
+    );
+  }
+  if (code === "PGRST202" && /create_business|create_invitation|accept_invitation|create_sale|toggle_attendance/i.test(message || "")) {
+    return new Error(
+      "Fungsi database KopiKita belum tersedia. Jalankan seluruh file supabase/schema.sql di SQL Editor project ini, lalu muat ulang halaman.",
+    );
+  }
   return new Error(message || `Permintaan gagal (${status}).`);
 }
 

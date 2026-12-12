@@ -11,6 +11,8 @@ POS kasir, absensi pegawai, pengelolaan menu, dan kalkulator keuangan untuk bisn
 
 `supabase-config.js` berisi Project URL dan publishable key. Publishable key memang digunakan di browser; jangan pernah memasukkan `service_role` key atau password database ke file frontend.
 
+Jika aplikasi menampilkan `Could not find the table 'public.business_members' in the schema cache`, buka SQL Editor pada project yang URL-nya sama dengan `supabase-config.js`, jalankan ulang seluruh isi `supabase/schema.sql`, lalu muat ulang aplikasi. Script ini idempotent dan meminta PostgREST memuat ulang schema di akhir.
+
 ## Menjalankan lokal
 
 Jalankan server statis dari direktori ini, misalnya `python -m http.server 8000`, lalu buka `http://localhost:8000`. Tambahkan URL lokal tersebut ke daftar redirect URL Supabase untuk alur konfirmasi email.
