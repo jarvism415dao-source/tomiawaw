@@ -20,6 +20,8 @@ Jalankan server statis dari direktori ini, misalnya `python -m http.server 8000`
 ## Fitur
 
 - POS dengan daftar menu, keranjang, metode pembayaran, dan struk transaksi.
+- Ringkasan omzet aktual harian, mingguan, dan bulanan khusus pemilik bisnis.
+- Laporan penjualan dengan diagram tren dan komposisi metode pembayaran untuk periode harian, mingguan, atau bulanan.
 - Transaksi, menu, dan absensi bersama dalam satu workspace Supabase.
 - Clock in / clock out dengan batas akses berbasis keanggotaan bisnis.
 - Kalkulator proyeksi omzet, HPP, biaya, laba, margin, dan BEP.

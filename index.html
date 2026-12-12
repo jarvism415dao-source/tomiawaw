@@ -26,6 +26,7 @@
         </button>
         <button class="nav-item" type="button" data-view="pos"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M7 9h4m-4 4h2m2 0h2m2 0h2m-8 3h2m2 0h2m2 0h2M8 3h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Kasir / POS</button>
         <button class="nav-item" type="button" data-view="attendance"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Absensi</button>
+        <button class="nav-item" id="reports-nav" type="button" data-view="reports" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Laporan penjualan</button>
         <button class="nav-item" type="button" data-view="settings"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.8 1.8 0 0 0 .8-3h.2a1.8 1.8 0 1 0 0-3.6h-.2a1.8 1.8 0 0 0-.8-3l.1-.1a1.8 1.8 0 1 0-2.5-2.5l-.1.1a1.8 1.8 0 0 0-3-.8V2a1.8 1.8 0 1 0-3.6 0v.2a1.8 1.8 0 0 0-3 .8l-.1-.1a1.8 1.8 0 1 0-2.5 2.5l.1.1a1.8 1.8 0 0 0-.8 3H4a1.8 1.8 0 1 0 0 3.6h.2a1.8 1.8 0 0 0 .8 3l-.1.1a1.8 1.8 0 1 0 2.5 2.5l.1-.1a1.8 1.8 0 0 0 3 .8v.2a1.8 1.8 0 1 0 3.6 0v-.2a1.8 1.8 0 0 0 3-.8l.1.1a1.8 1.8 0 1 0 2.5-2.5Z" stroke="currentColor" stroke-width="1.3"/></svg>Pengaturan</button>
         <div class="sidebar-note">
           <div class="note-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18m5-13.5c0-1.4-1.5-2.5-5-2.5s-5 1.1-5 2.5 1.5 2.5 5 2.5 5 1.1 5 2.5-1.5 2.5-5 2.5-5-1.1-5-2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
@@ -83,6 +84,15 @@
           <label class="period-select">Periode
             <span class="select-wrap"><select id="period-select" aria-label="Periode laporan"><option value="bulan">Per bulan</option><option value="minggu">Per minggu</option></select><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
           </label>
+        </section>
+
+        <section class="owner-sales-overview" id="owner-sales-overview" hidden>
+          <div class="section-heading"><div><p class="eyebrow">PENJUALAN AKTUAL</p><h2>Pantau omzet kedai.</h2><p>Ringkasan dari transaksi kasir yang sudah tersimpan.</p></div><button class="text-button" type="button" data-open-reports>Lihat laporan lengkap →</button></div>
+          <div class="sales-summary-grid">
+            <article class="sales-summary-card"><span>Hari ini</span><strong id="owner-sales-day">Rp 0</strong><small id="owner-sales-day-count">0 transaksi</small></article>
+            <article class="sales-summary-card"><span>Minggu ini</span><strong id="owner-sales-week">Rp 0</strong><small id="owner-sales-week-count">0 transaksi</small></article>
+            <article class="sales-summary-card"><span>Bulan ini</span><strong id="owner-sales-month">Rp 0</strong><small id="owner-sales-month-count">0 transaksi</small></article>
+          </div>
         </section>
 
         <section class="metrics-grid" aria-label="Ringkasan keuangan">
@@ -173,6 +183,24 @@
             <section class="panel settings-card" id="invite-card"><div class="panel-heading"><div><h2>Undang pegawai</h2><p>Buat kode undangan untuk pegawai baru.</p></div></div><form id="invite-form"><label class="field"><span>Email pegawai</span><input name="email" type="email" required placeholder="pegawai@bisnis.com" /></label><label class="field"><span>Nama pegawai</span><input name="displayName" required placeholder="Nama lengkap" /></label><p class="form-error" id="invite-error" role="alert"></p><button class="primary-button" type="submit">Buat undangan</button></form><div class="invite-result" id="invite-result" hidden><span>Kode undangan — bagikan secara pribadi:</span><code id="invite-code"></code><button class="small-button" id="copy-invite" type="button">Salin kode</button></div></section>
             <section class="panel settings-card" id="menu-management-card"><div class="panel-heading"><div><h2>Tambah menu</h2><p>Menu akan langsung tersedia di kasir tim.</p></div></div><form id="menu-form"><label class="field"><span>Nama produk</span><input name="name" required placeholder="Es Kopi Susu" /></label><label class="field"><span>Kategori</span><input name="category" required placeholder="Kopi, Non-kopi, Makanan" /></label><label class="field"><span>Harga jual (Rp)</span><input name="price" type="number" min="1" step="1" required placeholder="22000" /></label><p class="form-error" id="menu-error" role="alert"></p><button class="primary-button" type="submit">Simpan menu</button></form><div id="managed-menu" class="managed-menu"></div></section>
           </div>
+        </section>
+        <section class="view-panel operational-view reports-view" data-panel="reports" hidden>
+          <div class="page-heading"><div><p class="eyebrow">LAPORAN OWNER</p><h1>Penjualan <span>terpantau.</span></h1><p class="subtitle">Analisis omzet, jumlah transaksi, dan metode pembayaran dari POS.</p></div><span class="date-chip" id="report-updated">Data aktual</span></div>
+          <section class="panel report-filter-panel">
+            <label class="field"><span>Periode laporan</span><select id="report-period"><option value="day">Harian</option><option value="week">Mingguan</option><option value="month">Bulanan</option></select></label>
+            <label class="field"><span>Tanggal acuan</span><input id="report-date" type="date" /></label>
+            <button class="primary-button" id="refresh-report" type="button">Tampilkan laporan</button>
+          </section>
+          <section class="report-stat-grid" aria-label="Statistik penjualan">
+            <article class="sales-summary-card report-stat-card"><span>Total penjualan</span><strong id="report-revenue">Rp 0</strong><small id="report-range-label">—</small></article>
+            <article class="sales-summary-card report-stat-card"><span>Jumlah transaksi</span><strong id="report-transactions">0</strong><small>Pesanan berhasil dibayar</small></article>
+            <article class="sales-summary-card report-stat-card"><span>Rata-rata transaksi</span><strong id="report-average">Rp 0</strong><small>Nilai rata-rata per pesanan</small></article>
+          </section>
+          <div class="report-content-grid">
+            <section class="panel report-chart-panel"><div class="panel-heading"><div><h2 id="sales-chart-title">Tren penjualan</h2><p id="sales-chart-caption">Omzet tiap interval pada periode terpilih.</p></div></div><div class="chart-scroll"><svg id="sales-chart" viewBox="0 0 760 280" role="img" aria-label="Diagram batang penjualan"></svg></div></section>
+            <section class="panel report-payment-panel"><div class="panel-heading"><div><h2>Metode pembayaran</h2><p>Komposisi nilai penjualan.</p></div></div><div class="payment-chart-wrap"><div class="payment-donut" id="payment-donut"><div><span>Total</span><strong id="payment-total">Rp 0</strong></div></div><div class="payment-legend" id="payment-legend"></div></div></section>
+          </div>
+          <section class="panel report-transactions-panel"><div class="panel-heading"><div><h2>Rincian transaksi</h2><p id="report-transaction-caption">Transaksi pada periode yang dipilih.</p></div></div><div class="table-wrap"><table><thead><tr><th>Tanggal &amp; waktu</th><th>Kasir</th><th>Metode pembayaran</th><th>Total</th></tr></thead><tbody id="report-sales-list"></tbody></table></div><div class="empty-state" id="report-sales-empty" hidden>Belum ada transaksi pada periode ini.</div></section>
         </section>
         </div>
       </main>

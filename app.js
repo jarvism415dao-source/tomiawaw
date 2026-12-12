@@ -224,8 +224,75 @@ function localDateEnd() {
   return end;
 }
 
+function dateOnly(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function startOfWeek(date) {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  return start;
+}
+
+function getSalesRange(period, dateValue) {
+  const selected = dateValue ? new Date(`${dateValue}T00:00:00`) : localDateStart();
+  if (Number.isNaN(selected.getTime())) throw new Error("Tanggal laporan tidak valid.");
+  if (period === "day") {
+    const start = new Date(selected.getFullYear(), selected.getMonth(), selected.getDate());
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    return { start, end, bucketCount: 24, label: new Intl.DateTimeFormat("id-ID", { dateStyle: "long" }).format(start) };
+  }
+  if (period === "week") {
+    const start = startOfWeek(selected);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+    const last = new Date(end);
+    last.setDate(last.getDate() - 1);
+    const formatter = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
+    return { start, end, bucketCount: 7, label: `${formatter.format(start)} – ${formatter.format(last)}` };
+  }
+  if (period === "month") {
+    const start = new Date(selected.getFullYear(), selected.getMonth(), 1);
+    const end = new Date(selected.getFullYear(), selected.getMonth() + 1, 1);
+    return {
+      start,
+      end,
+      bucketCount: new Date(selected.getFullYear(), selected.getMonth() + 1, 0).getDate(),
+      label: new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(start),
+    };
+  }
+  throw new Error("Pilih periode harian, mingguan, atau bulanan.");
+}
+
+async function fetchSalesRange(start, end) {
+  const sales = [];
+  const pageSize = 1000;
+  for (let offset = 0; ; offset += pageSize) {
+    const params = new URLSearchParams({
+      select: "id,cashier_id,total,payment_method,created_at",
+      business_id: `eq.${membership.business_id}`,
+      created_at: `gte.${start.toISOString()}`,
+      and: `(created_at.lt.${end.toISOString()})`,
+      order: "created_at.asc",
+      limit: String(pageSize),
+      offset: String(offset),
+    });
+    const page = await api(`sales?${params}`);
+    sales.push(...page);
+    if (page.length < pageSize) return sales;
+  }
+}
+
 function formatTime(date) {
   return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date(date));
+}
+
+function formatDateTime(date) {
+  return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(date));
 }
 
 function todayLabel() {
@@ -375,6 +442,189 @@ async function loadSales() {
   document.querySelector("#sales-empty").hidden = sales.length > 0;
 }
 
+function salesSummary(sales) {
+  const total = sales.reduce((sum, sale) => sum + Number(sale.total), 0);
+  return { total, count: sales.length, average: sales.length ? total / sales.length : 0 };
+}
+
+function setSummary(prefix, sales) {
+  const summary = salesSummary(sales);
+  document.querySelector(`#owner-sales-${prefix}`).textContent = money(summary.total);
+  document.querySelector(`#owner-sales-${prefix}-count`).textContent =
+    `${summary.count.toLocaleString("id-ID")} transaksi`;
+}
+
+async function loadOwnerSalesInsights() {
+  if (membership?.role !== "owner") return;
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(todayStart);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const weekStart = startOfWeek(now);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const from = weekStart < monthStart ? weekStart : monthStart;
+  const sales = await fetchSalesRange(from, tomorrow);
+  setSummary("day", sales.filter((sale) => new Date(sale.created_at) >= todayStart));
+  setSummary("week", sales.filter((sale) => new Date(sale.created_at) >= weekStart));
+  setSummary("month", sales.filter((sale) => new Date(sale.created_at) >= monthStart));
+}
+
+const svgNamespace = "http://www.w3.org/2000/svg";
+
+function svgElement(name, attrs = {}) {
+  const node = document.createElementNS(svgNamespace, name);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return node;
+}
+
+function renderSalesChart(sales, range, period) {
+  const chart = document.querySelector("#sales-chart");
+  chart.replaceChildren();
+  chart.setAttribute("aria-label", `Diagram batang penjualan ${period === "day" ? "per jam" : "per hari"}: ${range.label}`);
+  const buckets = Array.from({ length: range.bucketCount }, () => 0);
+  for (const sale of sales) {
+    const date = new Date(sale.created_at);
+    const index = period === "day"
+      ? date.getHours()
+      : period === "week"
+        ? (date.getDay() + 6) % 7
+        : date.getDate() - 1;
+    if (index >= 0 && index < buckets.length) buckets[index] += Number(sale.total);
+  }
+
+  const width = 760;
+  const height = 280;
+  const left = 54;
+  const right = 12;
+  const top = 18;
+  const bottom = 40;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const maxValue = Math.max(...buckets, 0);
+  const scaleMax = maxValue ? maxValue * 1.15 : 1;
+  const currencyTick = maxValue > 1_000_000
+    ? (value) => `${(value / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1).replace(".", ",")} jt`
+    : maxValue > 1000
+      ? (value) => `${Math.round(value / 1000)} rb`
+      : (value) => String(Math.round(value));
+
+  for (let tick = 0; tick <= 3; tick += 1) {
+    const value = scaleMax * tick / 3;
+    const y = top + plotHeight - plotHeight * tick / 3;
+    chart.append(svgElement("line", { x1: left, y1: y, x2: width - right, y2: y, class: "chart-gridline" }));
+    const label = svgElement("text", { x: left - 8, y: y + 3, "text-anchor": "end", class: "chart-tick" });
+    label.textContent = currencyTick(value);
+    chart.append(label);
+  }
+
+  const slot = plotWidth / buckets.length;
+  const barWidth = Math.max(2, Math.min(24, slot * .58));
+  buckets.forEach((value, index) => {
+    const barHeight = value ? Math.max(2, value / scaleMax * plotHeight) : 0;
+    const x = left + index * slot + (slot - barWidth) / 2;
+    const y = top + plotHeight - barHeight;
+    const bar = svgElement("rect", {
+      x,
+      y,
+      width: barWidth,
+      height: barHeight,
+      rx: Math.min(4, barWidth / 2),
+      class: value ? "chart-bar" : "chart-bar chart-bar-empty",
+    });
+    const title = svgElement("title");
+    const bucketLabel = period === "day"
+      ? `${String(index).padStart(2, "0")}:00`
+      : period === "week"
+        ? new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(new Date(range.start.getFullYear(), range.start.getMonth(), range.start.getDate() + index))
+        : `Tanggal ${index + 1}`;
+    title.textContent = `${bucketLabel}: ${money(value)}`;
+    bar.append(title);
+    chart.append(bar);
+    const showLabel = period === "day" ? index % 4 === 0 : period === "week" || index % 5 === 0 || index === buckets.length - 1;
+    if (showLabel) {
+      const tickLabel = svgElement("text", {
+        x: left + index * slot + slot / 2,
+        y: height - 14,
+        "text-anchor": "middle",
+        class: "chart-x-label",
+      });
+      tickLabel.textContent = period === "day"
+        ? `${String(index).padStart(2, "0")}`
+        : period === "week"
+          ? ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"][index]
+          : String(index + 1);
+      chart.append(tickLabel);
+    }
+  });
+  document.querySelector("#sales-chart-title").textContent =
+    period === "day" ? "Penjualan per jam" : period === "week" ? "Penjualan per hari" : "Tren penjualan harian";
+  document.querySelector("#sales-chart-caption").textContent =
+    `Omzet ${period === "day" ? "tiap jam" : "per hari"} · ${sales.length.toLocaleString("id-ID")} transaksi`;
+}
+
+function renderPaymentBreakdown(sales) {
+  const labels = { cash: "Tunai", qris: "QRIS", debit: "Kartu debit", transfer: "Transfer" };
+  const colors = { cash: "#315f46", qris: "#82a98d", debit: "#b8d0bd", transfer: "#e5c28d" };
+  const totals = new Map(Object.keys(labels).map((method) => [method, 0]));
+  for (const sale of sales) {
+    totals.set(sale.payment_method, (totals.get(sale.payment_method) || 0) + Number(sale.total));
+  }
+  const grandTotal = [...totals.values()].reduce((sum, total) => sum + total, 0);
+  let current = 0;
+  const slices = [...totals].map(([method, total]) => {
+    const start = current;
+    current += grandTotal ? total / grandTotal * 100 : 0;
+    return `${colors[method] || "#bdc8bf"} ${start}% ${current}%`;
+  });
+  document.querySelector("#payment-donut").style.background =
+    `conic-gradient(${grandTotal ? slices.join(", ") : "#eef1ed 0 100%"})`;
+  document.querySelector("#payment-total").textContent = formatCompact(grandTotal);
+  const legend = document.querySelector("#payment-legend");
+  legend.replaceChildren();
+  for (const [method, total] of totals) {
+    const row = el("div", "payment-legend-row");
+    const dot = el("i", "payment-legend-dot");
+    dot.style.backgroundColor = colors[method];
+    row.append(dot, el("span", "", labels[method]), el("strong", "", money(total)));
+    legend.append(row);
+  }
+}
+
+async function loadSalesReport() {
+  const period = document.querySelector("#report-period").value;
+  const range = getSalesRange(period, document.querySelector("#report-date").value);
+  const button = document.querySelector("#refresh-report");
+  button.disabled = true;
+  try {
+    const sales = await fetchSalesRange(range.start, range.end);
+    const summary = salesSummary(sales);
+    document.querySelector("#report-revenue").textContent = money(summary.total);
+    document.querySelector("#report-transactions").textContent = summary.count.toLocaleString("id-ID");
+    document.querySelector("#report-average").textContent = money(summary.average);
+    document.querySelector("#report-range-label").textContent = range.label;
+    document.querySelector("#report-transaction-caption").textContent =
+      `${summary.count.toLocaleString("id-ID")} transaksi · ${range.label}${sales.length > 100 ? " · menampilkan 100 transaksi terbaru" : ""}`;
+    document.querySelector("#report-updated").textContent =
+      `Diperbarui ${formatTime(new Date())}`;
+    const rows = document.querySelector("#report-sales-list");
+    rows.replaceChildren();
+    for (const sale of [...sales].reverse().slice(0, 100)) {
+      const row = document.createElement("tr");
+      const cashier = team.find((person) => person.user_id === sale.cashier_id)?.display_name || "Pegawai";
+      const payment = { cash: "Tunai", qris: "QRIS", debit: "Debit", transfer: "Transfer" }[sale.payment_method] || "Lainnya";
+      for (const value of [formatDateTime(sale.created_at), cashier, payment, money(sale.total)]) {
+        row.append(el("td", "", value));
+      }
+      rows.append(row);
+    }
+    document.querySelector("#report-sales-empty").hidden = sales.length > 0;
+    renderSalesChart(sales, range, period);
+    renderPaymentBreakdown(sales);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function loadAttendance() {
   document.querySelector("#attendance-scope").textContent =
     ["owner", "manager"].includes(membership.role)
@@ -437,10 +687,18 @@ async function loadWorkspace() {
   document.querySelector("#setup-screen").hidden = true;
   document.querySelector("#workspace-view").hidden = false;
   const canManage = ["owner", "manager"].includes(membership.role);
+  const isOwner = membership.role === "owner";
+  document.querySelector("#reports-nav").hidden = !isOwner;
+  document.querySelector("#owner-sales-overview").hidden = !isOwner;
   document.querySelector("#invite-card").hidden = !canManage;
   document.querySelector("#menu-management-card").hidden = !canManage;
   document.querySelector("#add-menu-button").hidden = !canManage;
-  await Promise.all([loadMenu(), loadSales(), loadAttendance()]);
+  await Promise.all([
+    loadMenu(),
+    loadSales(),
+    loadAttendance(),
+    ...(isOwner ? [loadOwnerSalesInsights()] : []),
+  ]);
   setStatus("Tersinkron");
   const pendingToken = localStorage.getItem(pendingInviteKey);
   if (pendingToken) {
@@ -450,7 +708,8 @@ async function loadWorkspace() {
 }
 
 function setView(view) {
-  const label = { finance: "Ringkasan", pos: "Kasir / POS", attendance: "Absensi", settings: "Pengaturan" }[view] || "Ringkasan";
+  if (view === "reports" && membership?.role !== "owner") view = "finance";
+  const label = { finance: "Ringkasan", pos: "Kasir / POS", attendance: "Absensi", reports: "Laporan penjualan", settings: "Pengaturan" }[view] || "Ringkasan";
   document.querySelector("#breadcrumb-view").textContent = label;
   document.querySelectorAll(".nav-item[data-view]").forEach((button) => {
     const selected = button.dataset.view === view;
@@ -468,6 +727,9 @@ function setView(view) {
   if (view === "attendance") {
     document.querySelector("#attendance-date").textContent = todayLabel();
     loadAttendance().catch((error) => setStatus(error.message, true));
+  }
+  if (view === "reports") {
+    loadSalesReport().catch((error) => setStatus(error.message, true));
   }
 }
 
@@ -529,6 +791,21 @@ document.querySelector("#reset-button").addEventListener("click", () => {
 
 document.querySelectorAll(".nav-item[data-view]").forEach((button) => {
   button.addEventListener("click", () => setView(button.dataset.view));
+});
+
+document.querySelectorAll("[data-open-reports]").forEach((button) => {
+  button.addEventListener("click", () => setView("reports"));
+});
+
+document.querySelector("#report-date").value = dateOnly(new Date());
+document.querySelector("#refresh-report").addEventListener("click", () => {
+  loadSalesReport().catch((error) => setStatus(error.message, true));
+});
+document.querySelector("#report-period").addEventListener("change", () => {
+  loadSalesReport().catch((error) => setStatus(error.message, true));
+});
+document.querySelector("#report-date").addEventListener("change", () => {
+  loadSalesReport().catch((error) => setStatus(error.message, true));
 });
 
 document.querySelector("#auth-toggle").addEventListener("click", () => {
@@ -687,6 +964,10 @@ document.querySelector("#checkout-button").addEventListener("click", async () =>
     resetCart();
     document.querySelector("#receipt-dialog").showModal();
     await loadSales();
+    if (membership.role === "owner") {
+      await loadOwnerSalesInsights();
+      if (document.querySelector('[data-panel="reports"]:not([hidden])')) await loadSalesReport();
+    }
   } catch (error) {
     setStatus(error.message, true);
     button.disabled = cart.size === 0;
@@ -771,6 +1052,12 @@ window.setInterval(() => {
   if (!session?.access_token || !membership || document.hidden) return;
   loadSales().catch((error) => setStatus(error.message, true));
   loadAttendance().catch((error) => setStatus(error.message, true));
+  if (membership.role === "owner") {
+    loadOwnerSalesInsights().catch((error) => setStatus(error.message, true));
+    if (document.querySelector('[data-panel="reports"]:not([hidden])')) {
+      loadSalesReport().catch((error) => setStatus(error.message, true));
+    }
+  }
   if (document.querySelector('[data-panel="pos"]:not([hidden])')) {
     loadMenu().catch((error) => setStatus(error.message, true));
   }
@@ -780,6 +1067,12 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && session?.access_token && membership) {
     loadSales().catch((error) => setStatus(error.message, true));
     loadAttendance().catch((error) => setStatus(error.message, true));
+    if (membership.role === "owner") {
+      loadOwnerSalesInsights().catch((error) => setStatus(error.message, true));
+      if (document.querySelector('[data-panel="reports"]:not([hidden])')) {
+        loadSalesReport().catch((error) => setStatus(error.message, true));
+      }
+    }
   }
 });
 
