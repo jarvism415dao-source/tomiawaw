@@ -640,9 +640,10 @@ document.querySelector("#copy-invite").addEventListener("click", async () => {
 
 document.querySelector("#menu-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  const menuForm = event.currentTarget;
   showWorkspaceError("menu-error");
-  const button = event.currentTarget.querySelector("button[type=submit]");
-  const data = new FormData(event.currentTarget);
+  const button = menuForm.querySelector("button[type=submit]");
+  const data = new FormData(menuForm);
   button.disabled = true;
   try {
     const rows = await api("menu_items", {
@@ -656,7 +657,7 @@ document.querySelector("#menu-form").addEventListener("submit", async (event) =>
       },
     });
     menuItems.push(rows[0]);
-    event.currentTarget.reset();
+    menuForm.reset();
     renderMenu();
   } catch (error) {
     showWorkspaceError("menu-error", error.message);
