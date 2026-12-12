@@ -165,7 +165,12 @@ async function request(url, options, service = "supabase") {
   try {
     return await fetch(url, options);
   } catch (error) {
-    if (error instanceof TypeError) throw networkError(service);
+    if (
+      error instanceof TypeError ||
+      /failed to fetch|load failed|networkerror|network request failed/i.test(error?.message || "")
+    ) {
+      throw networkError(service);
+    }
     throw error;
   }
 }
@@ -1243,13 +1248,16 @@ document.querySelector("#close-receipt").addEventListener("click", () => {
 });
 
 document.querySelector("#logout-button").addEventListener("click", async () => {
+  let logoutWarning = "";
   try {
     if (session?.access_token) {
-      await fetch(`${config.url}/auth/v1/logout`, {
+      await request(`${config.url}/auth/v1/logout`, {
         method: "POST",
         headers: { apikey: config.publishableKey, Authorization: `Bearer ${session.access_token}` },
       });
     }
+  } catch (error) {
+    logoutWarning = error.message;
   } finally {
     saveSession(null);
     membership = null;
@@ -1257,7 +1265,7 @@ document.querySelector("#logout-button").addEventListener("click", async () => {
     document.querySelector("#setup-screen").hidden = true;
     document.querySelector("#auth-screen").hidden = false;
     document.querySelector("#profile-name").textContent = "Belum masuk";
-    setStatus("Keluar");
+    setStatus(logoutWarning ? `Keluar · ${logoutWarning}` : "Keluar", Boolean(logoutWarning));
   }
 });
 
