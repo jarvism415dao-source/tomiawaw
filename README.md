@@ -29,6 +29,8 @@ POS kasir, absensi pegawai, pengelolaan menu, dan kalkulator keuangan untuk bisn
    ```
 4. Uji dari **Pengaturan → Undang pegawai**. Supabase mengirim tautan aman; pegawai membuat password sendiri setelah membuka tautan.
 
+**Penting:** menerbitkan GitHub Pages hanya memperbarui aplikasi web, bukan fungsi di Supabase. Edge Function harus di-deploy ke project Supabase secara terpisah memakai perintah di atas. Jika tombol undangan menampilkan pesan bahwa fungsi tidak dapat dijangkau, periksa deployment fungsi dan pastikan project Supabase aktif. Jika fungsi terjangkau tetapi email gagal dikirim, periksa SMTP Gmail dan template email pada langkah 2.
+
 Edge Function menggunakan `SUPABASE_SERVICE_ROLE_KEY` hanya di sisi server Supabase untuk mengirim email undangan. Jangan pernah menyalin key tersebut ke frontend atau membagikannya. App Password Gmail juga hanya dimasukkan di pengaturan SMTP Supabase, bukan ke chat atau repo.
 
 Jika aplikasi menampilkan `Could not find the table 'public.business_members' in the schema cache`, buka SQL Editor pada project yang URL-nya sama dengan `supabase-config.js`, jalankan ulang seluruh isi `supabase/schema.sql`, lalu muat ulang aplikasi. Script ini idempotent dan meminta PostgREST memuat ulang schema di akhir.

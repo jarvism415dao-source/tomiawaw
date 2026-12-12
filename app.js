@@ -1090,7 +1090,11 @@ document.querySelector("#invite-form").addEventListener("submit", async (event) 
     document.querySelector("#invite-result").hidden = false;
     inviteForm.reset();
   } catch (error) {
-    showWorkspaceError("invite-error", error.message);
+    const message = error.code === "NETWORK_ERROR" ||
+      /failed to fetch|load failed|networkerror|network request failed/i.test(error.message || "")
+      ? "Permintaan email tidak mencapai fungsi Supabase. Deploy Edge Function send-staff-invitation dan pastikan CORS mengizinkan https://jarvism415dao-source.github.io. Lihat README untuk langkah deploy."
+      : error.message;
+    showWorkspaceError("invite-error", message);
   } finally {
     button.disabled = false;
   }

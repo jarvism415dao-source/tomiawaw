@@ -4,12 +4,14 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL");
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const appUrl = Deno.env.get("APP_URL") || "https://jarvism415dao-source.github.io/tomiawaw/";
-const allowedOrigins = new Set(
-  (Deno.env.get("ALLOWED_ORIGINS") || "https://jarvism415dao-source.github.io")
+const allowedOrigins = new Set([
+  "https://jarvism415dao-source.github.io",
+  new URL(appUrl).origin,
+  ...(Deno.env.get("ALLOWED_ORIGINS") || "")
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean),
-);
+]);
 
 function isAllowedOrigin(origin: string) {
   if (allowedOrigins.has(origin)) return true;
