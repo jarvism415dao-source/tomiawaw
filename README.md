@@ -1,16 +1,25 @@
-# KopiKita Finance
+# KopiKita — Coffee Business Workspace
 
-A lightweight Indonesian-language financial calculator for small food and beverage businesses.
+POS kasir, absensi pegawai, pengelolaan menu, dan kalkulator keuangan untuk bisnis F&B.
 
-## Run locally
+## Menyiapkan Supabase
 
-Open `index.html` in a modern browser. No installation or build step is required.
+1. Buka **Supabase Dashboard → SQL Editor**, lalu jalankan seluruh isi `supabase/schema.sql`.
+2. Pastikan **Authentication → URL Configuration → Redirect URLs** mengizinkan URL GitHub Pages dan alamat preview lokal.
+3. Buka situs KopiKita. Pemilik membuat akun lalu membuat workspace bisnis pertama.
+4. Pemilik dapat menambahkan menu dan membuat kode undangan di **Pengaturan**. Pegawai membuat akun memakai email yang diundang, kemudian memasukkan kode undangan untuk bergabung.
 
-## What it calculates
+`supabase-config.js` berisi Project URL dan publishable key. Publishable key memang digunakan di browser; jangan pernah memasukkan `service_role` key atau password database ke file frontend.
 
-- Estimated sales revenue from daily transactions, average order value, and operating days
-- Cost of goods sold, operating expenses, net profit, and profit margin
-- Break-even transactions per day
-- A weekly or monthly projection, with inputs saved in the browser
+## Menjalankan lokal
 
-All values are estimates for planning purposes and are not accounting or tax advice.
+Jalankan server statis dari direktori ini, misalnya `python -m http.server 8000`, lalu buka `http://localhost:8000`. Tambahkan URL lokal tersebut ke daftar redirect URL Supabase untuk alur konfirmasi email.
+
+## Fitur
+
+- POS dengan daftar menu, keranjang, metode pembayaran, dan struk transaksi.
+- Transaksi, menu, dan absensi bersama dalam satu workspace Supabase.
+- Clock in / clock out dengan batas akses berbasis keanggotaan bisnis.
+- Kalkulator proyeksi omzet, HPP, biaya, laba, margin, dan BEP.
+
+Transaksi dihitung di database berdasarkan harga menu saat ini. Dashboard keuangan tetap berupa simulasi estimasi; bukan laporan akuntansi atau pajak.

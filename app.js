@@ -5,8 +5,18 @@ const rupiah = new Intl.NumberFormat("id-ID", {
   currency: "IDR",
   maximumFractionDigits: 0,
 });
-const storageKey = "kopikita-finance-v1";
+const financeStorageKey = "kopikita-finance-v1";
+const sessionStorageKey = "kopikita-session-v1";
+const pendingInviteKey = "kopikita-pending-invite";
 const defaults = Object.fromEntries(new FormData(form).entries());
+const config = window.KOPIKITA_SUPABASE;
+let session = readSession();
+let membership = null;
+let team = [];
+let menuItems = [];
+let cart = new Map();
+let activeCategory = "Semua";
+let authMode = "login";
 
 function readInputs() {
   return Object.fromEntries(
@@ -87,15 +97,14 @@ function calculate() {
 }
 
 function saveInputs() {
-  const state = {
+  localStorage.setItem(financeStorageKey, JSON.stringify({
     values: Object.fromEntries(new FormData(form).entries()),
     period: periodSelect.value,
-  };
-  localStorage.setItem(storageKey, JSON.stringify(state));
+  }));
 }
 
 function restoreInputs() {
-  const saved = localStorage.getItem(storageKey);
+  const saved = localStorage.getItem(financeStorageKey);
   if (!saved) return;
   try {
     const state = JSON.parse(saved);
@@ -105,8 +114,386 @@ function restoreInputs() {
     }
     if (["bulan", "minggu"].includes(state.period)) periodSelect.value = state.period;
   } catch {
-    localStorage.removeItem(storageKey);
+    localStorage.removeItem(financeStorageKey);
   }
+}
+
+function readSession() {
+  try {
+    return JSON.parse(localStorage.getItem(sessionStorageKey) || "null");
+  } catch {
+    localStorage.removeItem(sessionStorageKey);
+    return null;
+  }
+}
+
+function saveSession(value) {
+  session = value;
+  if (value) localStorage.setItem(sessionStorageKey, JSON.stringify(value));
+  else localStorage.removeItem(sessionStorageKey);
+}
+
+function apiError(payload, status) {
+  const message = payload?.msg || payload?.message || payload?.error_description || payload?.error;
+  return new Error(message || `Permintaan gagal (${status}).`);
+}
+
+async function authRequest(path, body) {
+  const response = await fetch(`${config.url}/auth/v1/${path}`, {
+    method: "POST",
+    headers: {
+      apikey: config.publishableKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw apiError(payload, response.status);
+  return payload;
+}
+
+async function refreshSession() {
+  if (!session?.refresh_token) throw new Error("Sesi berakhir. Silakan masuk kembali.");
+  const refreshed = await authRequest("token?grant_type=refresh_token", {
+    refresh_token: session.refresh_token,
+  });
+  saveSession({ ...refreshed, expires_at: Date.now() / 1000 + refreshed.expires_in });
+}
+
+async function api(path, options = {}) {
+  if (!config?.url || !config?.publishableKey) throw new Error("Konfigurasi Supabase belum tersedia.");
+  if (session?.expires_at && session.expires_at < Date.now() / 1000 + 30) await refreshSession();
+  const headers = {
+    apikey: config.publishableKey,
+    Authorization: `Bearer ${session?.access_token || config.publishableKey}`,
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(options.returning ? { Prefer: "return=representation" } : {}),
+    ...options.headers,
+  };
+  const response = await fetch(`${config.url}/rest/v1/${path}`, {
+    method: options.method || "GET",
+    headers,
+    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw apiError(payload, response.status);
+  return payload;
+}
+
+async function rpc(name, body) {
+  return api(`rpc/${name}`, { method: "POST", body });
+}
+
+function setStatus(text, isError = false) {
+  const status = document.querySelector("#connection-status");
+  status.lastChild.textContent = ` ${text}`;
+  status.classList.toggle("status-error", isError);
+}
+
+function showAuthError(message = "") {
+  document.querySelector("#auth-error").textContent = message;
+}
+
+function showWorkspaceError(id, message = "") {
+  document.querySelector(`#${id}`).textContent = message;
+}
+
+function localDateStart() {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  return start;
+}
+
+function localDateEnd() {
+  const end = localDateStart();
+  end.setDate(end.getDate() + 1);
+  return end;
+}
+
+function formatTime(date) {
+  return new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit" }).format(new Date(date));
+}
+
+function todayLabel() {
+  return new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function resetCart() {
+  cart.clear();
+  renderCart();
+}
+
+function renderCart() {
+  const list = document.querySelector("#cart-items");
+  list.replaceChildren();
+  let total = 0;
+  let count = 0;
+  for (const [id, quantity] of cart) {
+    const item = menuItems.find((menu) => menu.id === id);
+    if (!item) continue;
+    total += item.price * quantity;
+    count += quantity;
+    const row = el("div", "cart-item");
+    const details = el("div", "cart-item-details");
+    details.append(el("strong", "", item.name), el("span", "", `${money(item.price)} / item`));
+    const controls = el("div", "quantity-control");
+    const minus = el("button", "", "−");
+    minus.type = "button";
+    minus.setAttribute("aria-label", `Kurangi ${item.name}`);
+    minus.addEventListener("click", () => {
+      if (quantity <= 1) cart.delete(id);
+      else cart.set(id, quantity - 1);
+      renderCart();
+    });
+    const number = el("span", "", String(quantity));
+    const plus = el("button", "", "+");
+    plus.type = "button";
+    plus.setAttribute("aria-label", `Tambah ${item.name}`);
+    plus.addEventListener("click", () => {
+      cart.set(id, Math.min(999, quantity + 1));
+      renderCart();
+    });
+    controls.append(minus, number, plus);
+    row.append(details, controls);
+    list.append(row);
+  }
+  document.querySelector("#cart-count").textContent = count ? `${count} item` : "Belum ada item";
+  document.querySelector("#cart-total").textContent = money(total);
+  document.querySelector("#checkout-button").disabled = count === 0;
+}
+
+function renderMenu() {
+  const categories = ["Semua", ...new Set(menuItems.map((item) => item.category))];
+  const filters = document.querySelector("#menu-filters");
+  filters.replaceChildren();
+  for (const category of categories) {
+    const button = el("button", `filter-chip${activeCategory === category ? " selected" : ""}`, category);
+    button.type = "button";
+    button.addEventListener("click", () => {
+      activeCategory = category;
+      renderMenu();
+    });
+    filters.append(button);
+  }
+
+  const grid = document.querySelector("#menu-grid");
+  const shown = activeCategory === "Semua" ? menuItems : menuItems.filter((item) => item.category === activeCategory);
+  grid.replaceChildren();
+  for (const item of shown) {
+    const card = el("button", "menu-card");
+    card.type = "button";
+    card.append(el("span", "menu-category", item.category), el("strong", "menu-name", item.name), el("span", "menu-price", money(item.price)));
+    card.addEventListener("click", () => {
+      cart.set(item.id, Math.min(999, (cart.get(item.id) || 0) + 1));
+      renderCart();
+    });
+    grid.append(card);
+  }
+  document.querySelector("#menu-empty").hidden = menuItems.length > 0;
+  document.querySelector("#menu-grid").hidden = menuItems.length === 0;
+  renderCart();
+  renderManagedMenu();
+}
+
+function renderManagedMenu() {
+  const list = document.querySelector("#managed-menu");
+  if (!list) return;
+  list.replaceChildren();
+  if (!["owner", "manager"].includes(membership?.role)) return;
+  for (const item of menuItems) {
+    const row = el("div", "managed-menu-row");
+    const label = el("span", "", `${item.name} · ${money(item.price)}`);
+    const remove = el("button", "text-button", "Nonaktifkan");
+    remove.type = "button";
+    remove.addEventListener("click", async () => {
+      remove.disabled = true;
+      try {
+        await api(`menu_items?id=eq.${encodeURIComponent(item.id)}`, {
+          method: "PATCH",
+          body: { active: false },
+          returning: true,
+        });
+        menuItems = menuItems.filter((menu) => menu.id !== item.id);
+        cart.delete(item.id);
+        renderMenu();
+      } catch (error) {
+        showWorkspaceError("menu-error", error.message);
+        remove.disabled = false;
+      }
+    });
+    row.append(label, remove);
+    list.append(row);
+  }
+}
+
+async function loadMenu() {
+  menuItems = await api(`menu_items?select=id,name,category,price&business_id=eq.${encodeURIComponent(membership.business_id)}&active=eq.true&order=category.asc,name.asc`);
+  renderMenu();
+}
+
+async function loadSales() {
+  const params = new URLSearchParams({
+    select: "id,cashier_id,total,payment_method,created_at",
+    business_id: `eq.${membership.business_id}`,
+    created_at: `gte.${localDateStart().toISOString()}`,
+    order: "created_at.desc",
+    limit: "50",
+  });
+  const sales = await api(`sales?${params}`);
+  const list = document.querySelector("#sales-list");
+  list.replaceChildren();
+  for (const sale of sales) {
+    const row = document.createElement("tr");
+    const cashier = team.find((person) => person.user_id === sale.cashier_id)?.display_name || "Pegawai";
+    const payment = { cash: "Tunai", qris: "QRIS", debit: "Debit", transfer: "Transfer" }[sale.payment_method];
+    for (const value of [formatTime(sale.created_at), cashier, payment, money(sale.total)]) {
+      row.append(el("td", "", value));
+    }
+    list.append(row);
+  }
+  document.querySelector("#sales-empty").hidden = sales.length > 0;
+}
+
+async function loadAttendance() {
+  document.querySelector("#attendance-scope").textContent =
+    ["owner", "manager"].includes(membership.role)
+      ? "Catatan kehadiran seluruh tim di bisnis ini."
+      : "Catatan kehadiran kamu hari ini.";
+  const params = new URLSearchParams({
+    select: "id,user_id,display_name,action,occurred_at",
+    business_id: `eq.${membership.business_id}`,
+    occurred_at: `gte.${localDateStart().toISOString()}`,
+    order: "occurred_at.desc",
+    limit: "100",
+  });
+  const events = await api(`attendance_events?${params}`);
+  const list = document.querySelector("#attendance-list");
+  list.replaceChildren();
+  for (const event of events) {
+    const row = document.createElement("tr");
+    const action = event.action === "clock_in" ? "Masuk" : "Pulang";
+    for (const value of [formatTime(event.occurred_at), event.display_name, action, "—"]) {
+      row.append(el("td", "", value));
+    }
+    list.append(row);
+  }
+  document.querySelector("#attendance-empty").hidden = events.length > 0;
+  const myEvents = events.filter((event) => event.user_id === session.user.id);
+  const last = myEvents[0];
+  const active = last?.action === "clock_in";
+  document.querySelector("#shift-status").textContent = active ? "Shift sedang berjalan" : "Belum mulai shift";
+  document.querySelector("#shift-description").textContent = active
+    ? `Kamu clock in pukul ${formatTime(last.occurred_at)}. Jangan lupa clock out setelah shift.`
+    : "Ketuk tombol untuk mencatat waktu masuk.";
+  const toggle = document.querySelector("#attendance-toggle");
+  toggle.textContent = active ? "Clock out" : "Clock in";
+  toggle.classList.toggle("secondary-button", active);
+}
+
+async function loadWorkspace() {
+  setStatus("Menghubungkan…");
+  const memberships = await api(`business_members?select=business_id,user_id,role,display_name&user_id=eq.${encodeURIComponent(session.user.id)}`);
+  if (!memberships.length) {
+    membership = null;
+    document.querySelector("#workspace-view").hidden = true;
+    document.querySelector("#auth-screen").hidden = true;
+    document.querySelector("#setup-screen").hidden = false;
+    setStatus("Menyiapkan bisnis");
+    return;
+  }
+  membership = memberships[0];
+  const businesses = await api(`businesses?select=id,name&id=eq.${encodeURIComponent(membership.business_id)}`);
+  membership.business_name = businesses[0]?.name || "Bisnis saya";
+  team = await api(`business_members?select=user_id,role,display_name&business_id=eq.${encodeURIComponent(membership.business_id)}`);
+  document.querySelector("#profile-name").textContent = membership.display_name;
+  document.querySelector("#profile-role").textContent = membership.role === "owner" ? "Pemilik" : membership.role === "manager" ? "Manajer" : "Kasir";
+  document.querySelector("#sidebar-business").innerHTML = `${membership.business_name}<br /><strong>workspace aktif.</strong>`;
+  document.querySelector("#settings-business-name").textContent = membership.business_name;
+  document.querySelector("#settings-role").textContent = membership.role;
+  document.querySelector("#business-description").textContent = `Terhubung sebagai ${membership.display_name}.`;
+  document.querySelector("#attendance-greeting").textContent = `${membership.display_name}.`;
+  document.querySelector("#auth-screen").hidden = true;
+  document.querySelector("#setup-screen").hidden = true;
+  document.querySelector("#workspace-view").hidden = false;
+  const canManage = ["owner", "manager"].includes(membership.role);
+  document.querySelector("#invite-card").hidden = !canManage;
+  document.querySelector("#menu-management-card").hidden = !canManage;
+  document.querySelector("#add-menu-button").hidden = !canManage;
+  await Promise.all([loadMenu(), loadSales(), loadAttendance()]);
+  setStatus("Tersinkron");
+  const pendingToken = localStorage.getItem(pendingInviteKey);
+  if (pendingToken) {
+    localStorage.removeItem(pendingInviteKey);
+    alert("Undangan berhasil diterima. Kamu sudah bergabung ke bisnis.");
+  }
+}
+
+function setView(view) {
+  const label = { finance: "Ringkasan", pos: "Kasir / POS", attendance: "Absensi", settings: "Pengaturan" }[view] || "Ringkasan";
+  document.querySelector("#breadcrumb-view").textContent = label;
+  document.querySelectorAll(".nav-item[data-view]").forEach((button) => {
+    const selected = button.dataset.view === view;
+    button.classList.toggle("active", selected);
+    if (selected) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  document.querySelectorAll(".view-panel").forEach((panel) => {
+    panel.hidden = panel.dataset.panel !== view;
+  });
+  if (view === "pos") {
+    document.querySelector("#pos-date").textContent = todayLabel();
+    loadSales().catch((error) => setStatus(error.message, true));
+  }
+  if (view === "attendance") {
+    document.querySelector("#attendance-date").textContent = todayLabel();
+    loadAttendance().catch((error) => setStatus(error.message, true));
+  }
+}
+
+async function handleAuthCallback() {
+  const search = new URLSearchParams(window.location.search);
+  const invitation = search.get("invite");
+  if (invitation) localStorage.setItem(pendingInviteKey, invitation);
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const accessToken = params.get("access_token");
+  const refreshToken = params.get("refresh_token");
+  if (!accessToken || !refreshToken) {
+    if (invitation) history.replaceState(null, "", window.location.pathname);
+    return;
+  }
+  const response = await fetch(`${config.url}/auth/v1/user`, {
+    headers: { apikey: config.publishableKey, Authorization: `Bearer ${accessToken}` },
+  });
+  const user = await response.json().catch(() => ({}));
+  if (!response.ok) throw apiError(user, response.status);
+  saveSession({
+    access_token: accessToken,
+    refresh_token: refreshToken,
+    expires_at: Date.now() / 1000 + Number(params.get("expires_in") || 3600),
+    user,
+  });
+  history.replaceState(null, "", window.location.pathname);
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const isSignup = mode === "signup";
+  document.querySelector("#auth-name-field").hidden = !isSignup;
+  document.querySelector("#invite-field").hidden = !isSignup;
+  document.querySelector('[name="displayName"]').required = isSignup;
+  document.querySelector("#auth-submit").textContent = isSignup ? "Buat akun" : "Masuk";
+  document.querySelector("#auth-toggle").textContent = isSignup
+    ? "Sudah punya akun? Masuk"
+    : "Belum punya akun? Buat akun pegawai";
+  document.querySelector('[name="password"]').autocomplete = isSignup ? "new-password" : "current-password";
+  showAuthError();
 }
 
 form.addEventListener("input", () => {
@@ -120,13 +507,267 @@ periodSelect.addEventListener("change", () => {
 });
 
 document.querySelector("#reset-button").addEventListener("click", () => {
-  for (const [key, value] of Object.entries(defaults)) {
-    form.elements.namedItem(key).value = value;
-  }
+  for (const [key, value] of Object.entries(defaults)) form.elements.namedItem(key).value = value;
   periodSelect.value = "bulan";
-  localStorage.removeItem(storageKey);
+  localStorage.removeItem(financeStorageKey);
   calculate();
+});
+
+document.querySelectorAll(".nav-item[data-view]").forEach((button) => {
+  button.addEventListener("click", () => setView(button.dataset.view));
+});
+
+document.querySelector("#auth-toggle").addEventListener("click", () => {
+  setAuthMode(authMode === "login" ? "signup" : "login");
+});
+
+document.querySelector("#auth-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showAuthError();
+  const data = new FormData(event.currentTarget);
+  const email = String(data.get("email")).trim().toLowerCase();
+  const password = String(data.get("password"));
+  const button = document.querySelector("#auth-submit");
+  button.disabled = true;
+  try {
+    if (authMode === "signup") {
+      const inviteToken = String(data.get("inviteToken") || "").trim();
+      const displayName = String(data.get("displayName") || "").trim();
+      if (inviteToken) localStorage.setItem(pendingInviteKey, inviteToken);
+      const callback = new URL(window.location.pathname, window.location.origin);
+      if (inviteToken) callback.searchParams.set("invite", inviteToken);
+      const redirect = encodeURIComponent(callback.toString());
+      const result = await authRequest(`signup?redirect_to=${redirect}`, {
+        email,
+        password,
+        data: { display_name: displayName },
+      });
+      if (!result.access_token) {
+        showAuthError("Akun dibuat. Periksa email untuk konfirmasi, lalu masuk dengan akun baru.");
+        return;
+      }
+      saveSession({ ...result, expires_at: Date.now() / 1000 + result.expires_in });
+    } else {
+      const result = await authRequest("token?grant_type=password", { email, password });
+      saveSession({ ...result, expires_at: Date.now() / 1000 + result.expires_in });
+    }
+
+    const inviteToken = localStorage.getItem(pendingInviteKey);
+    if (inviteToken) {
+      await rpc("accept_invitation", {
+        p_token: inviteToken,
+        p_display_name: String(data.get("displayName") || "").trim() || null,
+      });
+      localStorage.removeItem(pendingInviteKey);
+    }
+    await loadWorkspace();
+  } catch (error) {
+    showAuthError(error.message);
+    setStatus("Periksa koneksi", true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#setup-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showWorkspaceError("setup-error");
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  const data = new FormData(event.currentTarget);
+  button.disabled = true;
+  try {
+    const token = String(data.get("inviteToken") || "").trim();
+    if (token) {
+      await rpc("accept_invitation", { p_token: token, p_display_name: session.user.user_metadata?.display_name || null });
+    } else {
+      await rpc("create_business", {
+        p_name: String(data.get("businessName")).trim(),
+        p_display_name: session.user.user_metadata?.display_name || session.user.email.split("@")[0],
+      });
+    }
+    await loadWorkspace();
+  } catch (error) {
+    showWorkspaceError("setup-error", error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#invite-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showWorkspaceError("invite-error");
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  const data = new FormData(event.currentTarget);
+  button.disabled = true;
+  try {
+    const token = await rpc("create_invitation", {
+      p_business_id: membership.business_id,
+      p_email: String(data.get("email")).trim().toLowerCase(),
+      p_display_name: String(data.get("displayName")).trim(),
+    });
+    document.querySelector("#invite-code").textContent = token;
+    document.querySelector("#invite-result").hidden = false;
+    event.currentTarget.reset();
+  } catch (error) {
+    showWorkspaceError("invite-error", error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#copy-invite").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(document.querySelector("#invite-code").textContent);
+    document.querySelector("#copy-invite").textContent = "Tersalin";
+  } catch {
+    showWorkspaceError("invite-error", "Gagal menyalin kode. Pilih dan salin kodenya secara manual.");
+  }
+});
+
+document.querySelector("#menu-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showWorkspaceError("menu-error");
+  const button = event.currentTarget.querySelector("button[type=submit]");
+  const data = new FormData(event.currentTarget);
+  button.disabled = true;
+  try {
+    const rows = await api("menu_items", {
+      method: "POST",
+      returning: true,
+      body: {
+        business_id: membership.business_id,
+        name: String(data.get("name")).trim(),
+        category: String(data.get("category")).trim(),
+        price: Number(data.get("price")),
+      },
+    });
+    menuItems.push(rows[0]);
+    event.currentTarget.reset();
+    renderMenu();
+  } catch (error) {
+    showWorkspaceError("menu-error", error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#checkout-button").addEventListener("click", async () => {
+  const button = document.querySelector("#checkout-button");
+  button.disabled = true;
+  try {
+    const items = [...cart].map(([menuItemId, quantity]) => ({ menu_item_id: menuItemId, quantity }));
+    const paymentMethod = document.querySelector("#payment-method").value;
+    const receipt = await rpc("create_sale", {
+      p_business_id: membership.business_id,
+      p_payment_method: paymentMethod,
+      p_items: items,
+    });
+    const detail = document.querySelector("#receipt-details");
+    detail.replaceChildren();
+    for (const [id, quantity] of cart) {
+      const item = menuItems.find((menu) => menu.id === id);
+      if (item) detail.append(el("p", "receipt-line", `${item.name} × ${quantity} — ${money(item.price * quantity)}`));
+    }
+    detail.append(el("strong", "receipt-total", `Total: ${money(receipt.total)}`));
+    resetCart();
+    document.querySelector("#receipt-dialog").showModal();
+    await loadSales();
+  } catch (error) {
+    setStatus(error.message, true);
+    button.disabled = cart.size === 0;
+  }
+});
+
+document.querySelector("#clear-cart").addEventListener("click", resetCart);
+document.querySelector("#refresh-sales").addEventListener("click", () => loadSales().catch((error) => setStatus(error.message, true)));
+document.querySelector("#refresh-attendance").addEventListener("click", () => loadAttendance().catch((error) => setStatus(error.message, true)));
+document.querySelector("#add-menu-button").addEventListener("click", () => setView("settings"));
+
+document.querySelector("#attendance-toggle").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await rpc("toggle_attendance", { p_business_id: membership.business_id });
+    await loadAttendance();
+    setStatus("Absensi tersimpan");
+  } catch (error) {
+    setStatus(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#close-receipt").addEventListener("click", () => {
+  document.querySelector("#receipt-dialog").close();
+});
+
+document.querySelector("#logout-button").addEventListener("click", async () => {
+  try {
+    if (session?.access_token) {
+      await fetch(`${config.url}/auth/v1/logout`, {
+        method: "POST",
+        headers: { apikey: config.publishableKey, Authorization: `Bearer ${session.access_token}` },
+      });
+    }
+  } finally {
+    saveSession(null);
+    membership = null;
+    document.querySelector("#workspace-view").hidden = true;
+    document.querySelector("#setup-screen").hidden = true;
+    document.querySelector("#auth-screen").hidden = false;
+    document.querySelector("#profile-name").textContent = "Belum masuk";
+    setStatus("Keluar");
+  }
+});
+
+async function startApp() {
+  restoreInputs();
+  calculate();
+  document.querySelector("#pos-date").textContent = todayLabel();
+  document.querySelector("#attendance-date").textContent = todayLabel();
+  if (!config?.url || !config?.publishableKey) {
+    document.querySelector("#workspace-view").hidden = true;
+    document.querySelector("#auth-screen").hidden = false;
+    showAuthError("Konfigurasi Supabase belum lengkap.");
+    setStatus("Konfigurasi belum lengkap", true);
+    return;
+  }
+  try {
+    await handleAuthCallback();
+    if (session?.access_token) {
+      await loadWorkspace();
+    } else {
+      document.querySelector("#workspace-view").hidden = true;
+      document.querySelector("#setup-screen").hidden = true;
+      document.querySelector("#auth-screen").hidden = false;
+      setStatus("Belum masuk");
+    }
+  } catch (error) {
+    saveSession(null);
+    document.querySelector("#workspace-view").hidden = true;
+    document.querySelector("#setup-screen").hidden = true;
+    document.querySelector("#auth-screen").hidden = false;
+    showAuthError(error.message);
+    setStatus("Gagal terhubung", true);
+  }
+}
+
+window.setInterval(() => {
+  if (!session?.access_token || !membership || document.hidden) return;
+  loadSales().catch((error) => setStatus(error.message, true));
+  loadAttendance().catch((error) => setStatus(error.message, true));
+  if (document.querySelector('[data-panel="pos"]:not([hidden])')) {
+    loadMenu().catch((error) => setStatus(error.message, true));
+  }
+}, 30_000);
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && session?.access_token && membership) {
+    loadSales().catch((error) => setStatus(error.message, true));
+    loadAttendance().catch((error) => setStatus(error.message, true));
+  }
 });
 
 restoreInputs();
 calculate();
+startApp();

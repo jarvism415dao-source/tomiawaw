@@ -4,9 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6f7f4" />
-    <title>KopiKita — Kalkulator Keuangan F&B</title>
+    <title>KopiKita — POS & Keuangan F&B</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="stylesheet" href="style.css" />
+    <script src="supabase-config.js"></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -16,35 +17,63 @@
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 32 32" fill="none"><path d="M8 11h15v9a7 7 0 0 1-7 7h-1a7 7 0 0 1-7-7v-9Z" stroke="currentColor" stroke-width="2.2"/><path d="M23 13h2a3.5 3.5 0 1 1 0 7h-3M12 5c0 2 2 2 2 4m5-4c0 2-2 2-2 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
           </span>
-          <span class="brand-name">kopikita<span>finance</span></span>
+          <span class="brand-name">kopikita<span>coffee workspace</span></span>
         </a>
         <div class="workspace-label">WORKSPACE</div>
-        <button class="nav-item active" type="button" aria-current="page">
+        <button class="nav-item active" type="button" data-view="finance">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"/></svg>
           Ringkasan
         </button>
+        <button class="nav-item" type="button" data-view="pos"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M7 9h4m-4 4h2m2 0h2m2 0h2m-8 3h2m2 0h2m2 0h2M8 3h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Kasir / POS</button>
+        <button class="nav-item" type="button" data-view="attendance"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 7v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Absensi</button>
+        <button class="nav-item" type="button" data-view="settings"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.8 1.8 0 0 0 .8-3h.2a1.8 1.8 0 1 0 0-3.6h-.2a1.8 1.8 0 0 0-.8-3l.1-.1a1.8 1.8 0 1 0-2.5-2.5l-.1.1a1.8 1.8 0 0 0-3-.8V2a1.8 1.8 0 1 0-3.6 0v.2a1.8 1.8 0 0 0-3 .8l-.1-.1a1.8 1.8 0 1 0-2.5 2.5l.1.1a1.8 1.8 0 0 0-.8 3H4a1.8 1.8 0 1 0 0 3.6h.2a1.8 1.8 0 0 0 .8 3l-.1.1a1.8 1.8 0 1 0 2.5 2.5l.1-.1a1.8 1.8 0 0 0 3 .8v.2a1.8 1.8 0 1 0 3.6 0v-.2a1.8 1.8 0 0 0 3-.8l.1.1a1.8 1.8 0 1 0 2.5-2.5Z" stroke="currentColor" stroke-width="1.3"/></svg>Pengaturan</button>
         <div class="sidebar-note">
           <div class="note-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v18m5-13.5c0-1.4-1.5-2.5-5-2.5s-5 1.1-5 2.5 1.5 2.5 5 2.5 5 1.1 5 2.5-1.5 2.5-5 2.5-5-1.1-5-2.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></div>
-          <p>Kenali angka bisnis,<br /><strong>kuasai setiap cangkir.</strong></p>
+          <p id="sidebar-business">Kenali angka bisnis,<br /><strong>kuasai setiap cangkir.</strong></p>
         </div>
         <div class="sidebar-footer">
           <span class="avatar">KK</span>
-          <span class="profile-copy"><strong>Bisnis Kopi Saya</strong><small>Paket Starter</small></span>
-          <span class="more">···</span>
+          <span class="profile-copy"><strong id="profile-name">Belum masuk</strong><small id="profile-role">KopiKita POS</small></span>
+          <button class="more" id="logout-button" type="button" aria-label="Keluar">···</button>
         </div>
       </aside>
 
       <main class="main-content">
         <header class="topbar">
-          <div class="breadcrumbs">Workspace <span>/</span> <strong>Ringkasan</strong></div>
+          <div class="breadcrumbs">Workspace <span>/</span> <strong id="breadcrumb-view">Ringkasan</strong></div>
           <div class="top-actions">
-            <span class="autosave"><i></i> Tersimpan otomatis</span>
+            <span class="autosave" id="connection-status"><i></i> Memeriksa koneksi</span>
             <button class="icon-button" id="reset-button" type="button" aria-label="Reset semua angka" title="Reset semua angka">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.4-5.9L3.5 8.5M3.5 4.5v4h4m4.5-1v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
           </div>
         </header>
 
+        <div id="auth-screen" class="auth-screen" hidden>
+          <section class="auth-card">
+            <p class="eyebrow">KOPIKITA WORKSPACE</p><h1>Kasir dan tim, <span>satu tempat.</span></h1>
+            <p class="subtitle">Masuk untuk membuka POS dan absensi bisnis kamu.</p>
+            <form id="auth-form">
+              <label class="field"><span>Email</span><input name="email" type="email" autocomplete="email" required placeholder="nama@bisnis.com" /></label>
+              <label class="field"><span>Password</span><input name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="Minimal 8 karakter" /></label>
+              <label class="field" id="auth-name-field" hidden><span>Nama kamu</span><input name="displayName" autocomplete="name" placeholder="Nama lengkap" /></label>
+              <label class="field" id="invite-field" hidden><span>Kode undangan (opsional)</span><input name="inviteToken" placeholder="Tempel kode undangan" /></label>
+              <p class="form-error" id="auth-error" role="alert"></p>
+              <button class="primary-button full-button" id="auth-submit" type="submit">Masuk</button>
+            </form>
+            <button class="text-button" id="auth-toggle" type="button">Belum punya akun? Buat akun pegawai</button>
+          </section>
+        </div>
+        <div id="setup-screen" class="auth-screen" hidden>
+          <section class="auth-card"><p class="eyebrow">MULAI WORKSPACE</p><h1>Siapkan <span>bisnis kamu.</span></h1>
+            <p class="subtitle">Buat bisnis baru atau gabung dengan kode undangan dari pemilik.</p>
+            <form id="setup-form"><label class="field"><span>Nama bisnis / kedai</span><input name="businessName" required placeholder="Contoh: Kopi Kita Senayan" /></label>
+              <label class="field"><span>Kode undangan (opsional)</span><input name="inviteToken" placeholder="Kosongkan untuk membuat bisnis baru" /></label>
+              <p class="form-error" id="setup-error" role="alert"></p><button class="primary-button full-button" type="submit">Lanjutkan</button></form>
+          </section>
+        </div>
+        <div id="workspace-view">
+        <section class="view-panel" data-panel="finance">
         <section class="page-heading">
           <div>
             <p class="eyebrow">DASHBOARD KEUANGAN</p>
@@ -121,7 +150,33 @@
           </aside>
         </div>
         <footer class="page-footer"><span>Made for your coffee business</span><span>Rupiah (IDR) · Estimasi, bukan laporan akuntansi</span></footer>
+        </section>
+        <section class="view-panel operational-view" data-panel="pos" hidden>
+          <div class="page-heading"><div><p class="eyebrow">POINT OF SALE</p><h1>Kasir <span>kedai kamu.</span></h1><p class="subtitle">Pilih menu, tambahkan ke pesanan, lalu catat pembayaran.</p></div><span class="date-chip" id="pos-date"></span></div>
+          <div class="pos-layout">
+            <section class="panel menu-panel"><div class="panel-heading"><div><h2>Menu hari ini</h2><p>Pilih produk untuk ditambahkan ke keranjang.</p></div><button class="small-button" id="add-menu-button" type="button" hidden>+ Tambah menu</button></div><div class="menu-filters" id="menu-filters"></div><div class="menu-grid" id="menu-grid"></div><div class="empty-state" id="menu-empty" hidden><strong>Menu belum tersedia</strong><span>Tambahkan produk untuk mulai menerima pesanan.</span></div></section>
+            <aside class="panel cart-panel"><div class="panel-heading"><div><h2>Pesanan</h2><p id="cart-count">Belum ada item</p></div><button class="text-button" id="clear-cart" type="button">Kosongkan</button></div><div class="cart-items" id="cart-items"></div>
+              <label class="field payment-field"><span>Metode pembayaran</span><select id="payment-method"><option value="cash">Tunai</option><option value="qris">QRIS</option><option value="debit">Kartu debit</option><option value="transfer">Transfer</option></select></label>
+              <div class="cart-total"><span>Total</span><strong id="cart-total">Rp 0</strong></div><button class="primary-button full-button" id="checkout-button" type="button" disabled>Bayar &amp; simpan transaksi</button><p class="muted-caption">Transaksi tersimpan bersama di database bisnis.</p></aside>
+          </div>
+          <section class="panel recent-sales-panel"><div class="panel-heading"><div><h2>Transaksi terbaru</h2><p>Riwayat transaksi kedai hari ini.</p></div><button class="small-button" id="refresh-sales" type="button">Muat ulang</button></div><div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Kasir</th><th>Pembayaran</th><th>Total</th></tr></thead><tbody id="sales-list"></tbody></table></div><div class="empty-state" id="sales-empty" hidden>Belum ada transaksi hari ini.</div></section>
+        </section>
+        <section class="view-panel operational-view" data-panel="attendance" hidden>
+          <div class="page-heading"><div><p class="eyebrow">KEHADIRAN TIM</p><h1>Halo, <span id="attendance-greeting">tim kedai.</span></h1><p class="subtitle">Catat jam masuk dan pulang dengan satu sentuhan.</p></div><span class="date-chip" id="attendance-date"></span></div>
+          <section class="attendance-hero panel"><div><span class="eyebrow">STATUS SHIFT KAMU</span><h2 id="shift-status">Belum mulai shift</h2><p id="shift-description">Ketuk tombol untuk mencatat waktu masuk.</p></div><button class="primary-button attendance-button" id="attendance-toggle" type="button">Clock in</button></section>
+          <section class="panel attendance-list-panel"><div class="panel-heading"><div><h2>Aktivitas hari ini</h2><p id="attendance-scope">Catatan kehadiran tim di bisnis ini.</p></div><button class="small-button" id="refresh-attendance" type="button">Muat ulang</button></div><div class="table-wrap"><table><thead><tr><th>Waktu</th><th>Nama pegawai</th><th>Aktivitas</th><th>Catatan</th></tr></thead><tbody id="attendance-list"></tbody></table></div><div class="empty-state" id="attendance-empty" hidden>Belum ada aktivitas absensi hari ini.</div></section>
+        </section>
+        <section class="view-panel operational-view" data-panel="settings" hidden>
+          <div class="page-heading"><div><p class="eyebrow">PENGATURAN WORKSPACE</p><h1>Kelola <span>bisnis kamu.</span></h1><p class="subtitle">Undang tim dan kelola menu untuk semua perangkat.</p></div></div>
+          <div class="settings-grid">
+            <section class="panel settings-card"><div class="panel-heading"><div><h2>Informasi bisnis</h2><p id="business-description">Detail workspace aktif.</p></div></div><div class="business-name-card"><span>Nama bisnis</span><strong id="settings-business-name">—</strong><span>Peran kamu</span><strong id="settings-role">—</strong></div></section>
+            <section class="panel settings-card" id="invite-card"><div class="panel-heading"><div><h2>Undang pegawai</h2><p>Buat kode undangan untuk pegawai baru.</p></div></div><form id="invite-form"><label class="field"><span>Email pegawai</span><input name="email" type="email" required placeholder="pegawai@bisnis.com" /></label><label class="field"><span>Nama pegawai</span><input name="displayName" required placeholder="Nama lengkap" /></label><p class="form-error" id="invite-error" role="alert"></p><button class="primary-button" type="submit">Buat undangan</button></form><div class="invite-result" id="invite-result" hidden><span>Kode undangan — bagikan secara pribadi:</span><code id="invite-code"></code><button class="small-button" id="copy-invite" type="button">Salin kode</button></div></section>
+            <section class="panel settings-card" id="menu-management-card"><div class="panel-heading"><div><h2>Tambah menu</h2><p>Menu akan langsung tersedia di kasir tim.</p></div></div><form id="menu-form"><label class="field"><span>Nama produk</span><input name="name" required placeholder="Es Kopi Susu" /></label><label class="field"><span>Kategori</span><input name="category" required placeholder="Kopi, Non-kopi, Makanan" /></label><label class="field"><span>Harga jual (Rp)</span><input name="price" type="number" min="1" step="500" required placeholder="22000" /></label><p class="form-error" id="menu-error" role="alert"></p><button class="primary-button" type="submit">Simpan menu</button></form><div id="managed-menu" class="managed-menu"></div></section>
+          </div>
+        </section>
+        </div>
       </main>
     </div>
+    <dialog id="receipt-dialog" class="receipt-dialog"><div class="receipt-content"><p class="eyebrow">TRANSAKSI BERHASIL</p><h2>Pembayaran diterima</h2><div id="receipt-details"></div><button class="primary-button full-button" id="close-receipt" type="button">Selesai</button></div></dialog>
   </body>
 </html>
