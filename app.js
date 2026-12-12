@@ -153,8 +153,25 @@ function apiError(payload, status) {
   return new Error(message || `Permintaan gagal (${status}).`);
 }
 
+function networkError(service) {
+  const error = service === "invitation"
+    ? new Error("Tidak dapat menghubungi fungsi undangan Supabase. Periksa koneksi internet, pastikan Edge Function send-staff-invitation sudah di-deploy, dan izinkan alamat aplikasi di CORS.")
+    : new Error("Tidak dapat menghubungi Supabase. Periksa koneksi internet, URL project di supabase-config.js, dan pastikan project Supabase aktif.");
+  error.code = "NETWORK_ERROR";
+  return error;
+}
+
+async function request(url, options, service = "supabase") {
+  try {
+    return await fetch(url, options);
+  } catch (error) {
+    if (error instanceof TypeError) throw networkError(service);
+    throw error;
+  }
+}
+
 async function authRequest(path, body) {
-  const response = await fetch(`${config.url}/auth/v1/${path}`, {
+  const response = await request(`${config.url}/auth/v1/${path}`, {
     method: "POST",
     headers: {
       apikey: config.publishableKey,
@@ -185,7 +202,7 @@ async function api(path, options = {}) {
     ...(options.returning ? { Prefer: "return=representation" } : {}),
     ...options.headers,
   };
-  const response = await fetch(`${config.url}/rest/v1/${path}`, {
+  const response = await request(`${config.url}/rest/v1/${path}`, {
     method: options.method || "GET",
     headers,
     ...(options.body ? { body: JSON.stringify(options.body) } : {}),
@@ -201,7 +218,7 @@ async function rpc(name, body) {
 
 async function sendStaffInvitation(token) {
   if (session?.expires_at && session.expires_at < Date.now() / 1000 + 30) await refreshSession();
-  const response = await fetch(`${config.url}/functions/v1/send-staff-invitation`, {
+  const response = await request(`${config.url}/functions/v1/send-staff-invitation`, {
     method: "POST",
     headers: {
       apikey: config.publishableKey,
@@ -209,7 +226,7 @@ async function sendStaffInvitation(token) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ token }),
-  });
+  }, "invitation");
   const payload = await response.json().catch(() => ({}));
   if (response.status === 404) {
     throw new Error("Fungsi email undangan belum di-deploy ke Supabase. Deploy send-staff-invitation dari folder supabase/functions.");
@@ -874,7 +891,7 @@ async function handleAuthCallback() {
     if (invitation) history.replaceState(null, "", window.location.pathname);
     return;
   }
-  const response = await fetch(`${config.url}/auth/v1/user`, {
+  const response = await request(`${config.url}/auth/v1/user`, {
     headers: { apikey: config.publishableKey, Authorization: `Bearer ${accessToken}` },
   });
   const user = await response.json().catch(() => ({}));
@@ -892,7 +909,7 @@ async function acceptInviteWithPassword(password) {
   if (!session?.access_token) throw new Error("Sesi undangan tidak ditemukan. Buka kembali tautan dari email.");
   const inviteToken = localStorage.getItem(pendingInviteKey);
   if (!inviteToken) throw new Error("Kode undangan tidak ditemukan. Minta pemilik mengirim ulang undangan.");
-  const response = await fetch(`${config.url}/auth/v1/user`, {
+  const response = await request(`${config.url}/auth/v1/user`, {
     method: "PUT",
     headers: {
       apikey: config.publishableKey,
@@ -1276,7 +1293,7 @@ async function startApp() {
       setStatus("Belum masuk");
     }
   } catch (error) {
-    saveSession(null);
+    if (error.code !== "NETWORK_ERROR") saveSession(null);
     document.querySelector("#workspace-view").hidden = true;
     document.querySelector("#setup-screen").hidden = true;
     document.querySelector("#auth-screen").hidden = false;

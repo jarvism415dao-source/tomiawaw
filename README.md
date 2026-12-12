@@ -33,6 +33,8 @@ Edge Function menggunakan `SUPABASE_SERVICE_ROLE_KEY` hanya di sisi server Supab
 
 Jika aplikasi menampilkan `Could not find the table 'public.business_members' in the schema cache`, buka SQL Editor pada project yang URL-nya sama dengan `supabase-config.js`, jalankan ulang seluruh isi `supabase/schema.sql`, lalu muat ulang aplikasi. Script ini idempotent dan meminta PostgREST memuat ulang schema di akhir.
 
+Jika muncul `Tidak dapat menghubungi Supabase`, periksa koneksi internet, pastikan project Supabase aktif, dan cocokkan URL project di `supabase-config.js` dengan project yang sedang dibuka. Jika pesan hanya muncul saat mengirim undangan, pastikan Edge Function sudah di-deploy dan URL asal aplikasi diizinkan oleh CORS. Kegagalan koneksi sementara tidak menghapus sesi masuk; coba muat ulang setelah koneksi pulih.
+
 ## Menjalankan lokal
 
 Jalankan server statis dari direktori ini, misalnya `python -m http.server 8000`, lalu buka `http://localhost:8000`. Tambahkan URL lokal tersebut ke daftar redirect URL Supabase untuk alur konfirmasi email.
