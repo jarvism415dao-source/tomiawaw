@@ -1008,9 +1008,10 @@ document.querySelector("#setup-form").addEventListener("submit", async (event) =
 
 document.querySelector("#invite-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  const inviteForm = event.currentTarget;
   showWorkspaceError("invite-error");
-  const button = event.currentTarget.querySelector("button[type=submit]");
-  const data = new FormData(event.currentTarget);
+  const button = inviteForm.querySelector("button[type=submit]");
+  const data = new FormData(inviteForm);
   button.disabled = true;
   try {
     const token = await rpc("create_invitation", {
@@ -1020,7 +1021,7 @@ document.querySelector("#invite-form").addEventListener("submit", async (event) 
     });
     document.querySelector("#invite-code").textContent = token;
     document.querySelector("#invite-result").hidden = false;
-    event.currentTarget.reset();
+    inviteForm.reset();
   } catch (error) {
     showWorkspaceError("invite-error", error.message);
   } finally {
